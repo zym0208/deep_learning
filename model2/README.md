@@ -22,10 +22,16 @@ one training step costs about twice as much, since the U-Net runs once per hand.
 `run_variant.py` swaps the U-Net class and then runs the unchanged PianoMotion10M script, so
 training, `eval.py` and Parnia's `cache_predictions_m2.py` all work as they are.
 
+Our account's gpu_a100 queue does not start before the deadline, so training runs as 1-hour
+`gpu_a100_debug` pieces. `run_variant.py` fixes the official script's resume (it restarted the
+loop at iteration 0); submit the same script again after each piece:
 ```bash
-sbatch model2/m2_hcaa_train.slurm          # 20k iterations, same settings as the baseline
+POSI=<Parnia's m2s_posi folder> sbatch model2/m2_hcaa_train.slurm
+POSI=... sbatch --dependency=afterany:<previous job> model2/m2_hcaa_train.slurm   # next piece
 sbatch model2/m2_hcaa_cache.slurm          # test-set npz for eval_job.slurm / keypress_eval.py
 ```
+Each piece must reach a save (every 1000 iterations after validation), otherwise it is lost:
+check the iterations per hour in the first log and lower `--save_every_n_iteration` if needed.
 Both read `PM10M` (PianoMotion10M code folder), `REPO` (this repo), `POSI` (Parnia's stage 1),
 `DATA` (pianomotion_8020) from the environment, with defaults at the top of each script.
 

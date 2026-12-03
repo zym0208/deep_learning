@@ -93,3 +93,14 @@ def test_diffusion_loss_backward_and_sample():
     diff.eval()
     pose, guide = diff.sample(audio, N, B)
     assert pose.shape == (B, 96, N) and guide.shape == (B, 6, N)
+
+
+def test_resume_patch_applies_to_official_script():
+    from run_variant import patch_resume
+    src = Path(ROOT, "train_diffusion.py").read_text()
+    out = patch_resume(src)
+    assert "range(start_iter, args.iterations)" in out
+    compile(out, "train_diffusion.py", "exec")
+    # the start iteration comes from the checkpoint name
+    model_path = "piano2pose-iter=3000-val_loss=0.0123000000000000.ckpt"
+    assert int(model_path.split('iter=')[1].split('-')[0]) + 1 == 3001

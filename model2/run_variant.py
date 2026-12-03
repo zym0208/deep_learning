@@ -7,7 +7,13 @@ Run from the PianoMotion10M folder (so `models.` and `datasets.` import):
     python /path/to/deep_learning/model2/run_variant.py --variant hcaa cache_predictions_m2.py \
         --exp_path logs/m2_hcaa ...
 
---variant baseline runs the script unchanged. The variant is also written to
+--variant baseline runs the script with the original U-Net.
+
+For train_diffusion.py it also fixes resuming (--continue_train), so a run can be split into
+1-hour gpu_a100_debug jobs: the official script loads the newest checkpoint but restarts the loop
+at iteration 0, so later checkpoints are numbered from 0 again and a later resume can pick an
+older file. Here the loop continues from the iteration in the checkpoint name, and
+--continue_train is ignored when the folder has no checkpoint yet (same job script for every piece). The variant is also written to
 <logdir>/<experiment_name>/variant.txt when training, so it is clear which U-Net a log folder holds.
 """
 import argparse
@@ -17,6 +23,27 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VARIANTS = ["baseline", "hcaa"]
+
+
+RESUME_PATCHES = [
+    ("    if args.continue_train:\n",
+     "    args.continue_train = args.continue_train and any('ckpt' in i for i in os.listdir(out_dire))\n"
+     "    if args.continue_train:\n"),
+    ("    pbar = tqdm(range(args.iterations))\n",
+     "    start_iter = int(model_path.split('iter=')[1].split('-')[0]) + 1 if args.continue_train else 0\n"
+     "    print('start at iteration', start_iter)\n"
+     "    pbar = tqdm(range(start_iter, args.iterations))\n"),
+]
+
+
+def patch_resume(src):
+    """Apply RESUME_PATCHES to PianoMotion10M's train_diffusion.py source; fail loudly if the
+    script does not look as expected (so a changed copy is not silently left unpatched)."""
+    for old, new in RESUME_PATCHES:
+        if src.count(old) != 1:
+            raise RuntimeError(f"train_diffusion.py: expected exactly one {old.strip()!r}; patch by hand")
+        src = src.replace(old, new)
+    return src
 
 
 def main():
@@ -40,7 +67,11 @@ def main():
             f.write(a.variant + "\n")
 
     sys.argv = [a.script] + rest
-    runpy.run_path(a.script, run_name="__main__")
+    if os.path.basename(a.script) == "train_diffusion.py":
+        src = patch_resume(open(a.script).read())
+        exec(compile(src, a.script, "exec"), {"__name__": "__main__", "__file__": a.script})
+    else:
+        runpy.run_path(a.script, run_name="__main__")
 
 
 if __name__ == "__main__":
