@@ -104,3 +104,9 @@ def test_resume_patch_applies_to_official_script():
     # the start iteration comes from the checkpoint name
     model_path = "piano2pose-iter=3000-val_loss=0.0123000000000000.ckpt"
     assert int(model_path.split('iter=')[1].split('-')[0]) + 1 == 3001
+
+
+def test_resume_patch_skips_fixed_script():
+    from run_variant import patch_resume
+    src = "start_iter = 5\npbar = tqdm(range(start_iter, args.iterations))\n"
+    assert patch_resume(src) == src

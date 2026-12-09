@@ -39,6 +39,8 @@ RESUME_PATCHES = [
 def patch_resume(src):
     """Apply RESUME_PATCHES to PianoMotion10M's train_diffusion.py source; fail loudly if the
     script does not look as expected (so a changed copy is not silently left unpatched)."""
+    if "range(start_iter" in src:          # already fixed (e.g. Parnia's m2f version)
+        return src
     for old, new in RESUME_PATCHES:
         if src.count(old) != 1:
             raise RuntimeError(f"train_diffusion.py: expected exactly one {old.strip()!r}; patch by hand")
