@@ -38,6 +38,12 @@ public class HandMotionPlayer : MonoBehaviour
     [Tooltip("Place the main camera at (0,0,-cameraDistance) looking at the hands.")]
     public bool autoCamera = true;
     public float cameraDistance = 1.0f;
+    [Tooltip("Draw the developer text overlay (off in the demo app).")]
+    public bool showGUI = true;
+    [Tooltip("Playback speed; also sets the audio pitch so sound and hands stay in sync.")]
+    public float speed = 1f;
+    public float Progress => FrameCount > 1 ? CurrentFrame / (float)(FrameCount - 1) : 0f;
+    public float Duration => Fps > 0 ? FrameCount / Fps : 0f;
 
     public float Fps { get; private set; }
     public int FrameCount { get; private set; }
@@ -59,6 +65,7 @@ public class HandMotionPlayer : MonoBehaviour
     }
 
     Mesh _right, _left;
+    GameObject _rightGo, _leftGo;
     Vector3[][] _framesR, _framesL;
     Vector3[][][] _varR, _varL;
     string[] _names = new string[0];
@@ -134,8 +141,9 @@ public class HandMotionPlayer : MonoBehaviour
             }
             if (buildMeshes)
             {
-                _right = MakeHand("RightHand", _framesR[0], trisR);
-                _left = MakeHand("LeftHand", _framesL[0], trisL);
+                if (_right != null) { Destroy(_rightGo); Destroy(_leftGo); }
+                _right = MakeHand("RightHand", _framesR[0], trisR, out _rightGo);
+                _left = MakeHand("LeftHand", _framesL[0], trisL, out _leftGo);
             }
         }
         Debug.Log($"[HandMotionPlayer] loaded {Path.GetFileName(path)}: {FrameCount} frames @ {Fps} fps");
@@ -148,18 +156,20 @@ public class HandMotionPlayer : MonoBehaviour
         return a;
     }
 
-    static Vector3[] ReadVerts(BinaryReader br, int n)
+    // Demo meshes use X across, Y up, Z forward. Keyboard scoring uses XY with depth along +Z.
+    public bool pianoPlane = false;
+    Vector3[] ReadVerts(BinaryReader br, int n)
     {
         var v = new Vector3[n];
-        for (int i = 0; i < n; i++) v[i] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+        for (int i = 0; i < n; i++) { float x=br.ReadSingle(),y=br.ReadSingle(),z=br.ReadSingle(); v[i]=pianoPlane ? new Vector3(x,z,-y) : new Vector3(x,y,z); }
         return v;
     }
 
-    Mesh MakeHand(string name, Vector3[] verts, int[] tris)
+    Mesh MakeHand(string name, Vector3[] verts, int[] tris, out GameObject go)
     {
         if (flipWinding)
             for (int i = 0; i < tris.Length; i += 3) (tris[i + 1], tris[i + 2]) = (tris[i + 2], tris[i + 1]);
-        var go = new GameObject(name);
+        go = new GameObject(name);
         go.transform.SetParent(transform, false);
         var mesh = new Mesh { name = name };
         mesh.MarkDynamic();
@@ -182,9 +192,30 @@ public class HandMotionPlayer : MonoBehaviour
 
     // ------------------------------------------------------------ playback
 
+    // Demo app: replace the clip (hmotion files as absolute paths, optional audio) and rewind.
+    public void LoadClip(string[] files, AudioClip clip)
+    {
+        Pause();
+        if (audioSource != null) { audioSource.Stop(); audioSource.clip = clip; }
+        _clock = 0;
+        if (files.Length > 1) LoadVariants(files);
+        else { _names = files; _varR = null; _varL = null; Load(files[0], true); Variant = 0; }
+        ShowFrame(0);
+    }
+
+    // Jump to a position (0..1) of the clip.
+    public void Seek(float t01)
+    {
+        ShowFrame(Mathf.RoundToInt(Mathf.Clamp01(t01) * (FrameCount - 1)));
+        _clock = CurrentFrame / Mathf.Max(Fps, 1);
+        if (audioSource != null && audioSource.clip != null)
+            audioSource.time = Mathf.Min(_clock, audioSource.clip.length - 0.001f);
+    }
+
     public void Play()
     {
         IsPlaying = true;
+        if (audioSource != null) audioSource.pitch = speed;
         if (audioSource != null && audioSource.clip != null && _clock < audioSource.clip.length)
         {
             audioSource.time = Mathf.Max(0f, _clock);   // resume where the hands are
@@ -218,7 +249,7 @@ public class HandMotionPlayer : MonoBehaviour
         if (!IsPlaying || FrameCount == 0) return;
 
         if (AudioRunning) _clock = (float)audioSource.timeSamples / audioSource.clip.frequency;
-        else _clock += Time.deltaTime;
+        else _clock += Time.deltaTime * speed;
         int frame = Mathf.FloorToInt(Mathf.Max(0f, CurrentTime) * Fps);
         if (frame >= FrameCount)
         {
@@ -270,12 +301,13 @@ public class HandMotionPlayer : MonoBehaviour
         if (r) Restart();
         if (left) Step(-1);
         if (right) Step(1);
-        if (num >= 0) SetVariant(num);
-        if (tab && _names.Length > 1) SetVariant((Variant + 1) % _names.Length);
+        if (!pianoPlane && num >= 0) SetVariant(num);
+        if (!pianoPlane && tab && _names.Length > 1) SetVariant((Variant + 1) % _names.Length);
     }
 
     void OnGUI()
     {
+        if (!showGUI) return;
         GUI.Label(new Rect(10, 10, 600, 20),
             $"{VariantName}  frame {CurrentFrame + 1}/{FrameCount}  t={CurrentFrame / Mathf.Max(Fps, 1):F2}s  " +
             (IsPlaying ? "playing" : "paused") + "   [Space] play/pause  [R] restart  [←/→] step" +
