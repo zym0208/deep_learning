@@ -34,6 +34,10 @@ public class MidiKeyboard : MonoBehaviour
     public bool autoFit = true;
     [Tooltip("Version used for the fit; the ground truth if you have it.")]
     public int fitVariant = 0;
+    [Tooltip("Draw the developer text overlay (off in the demo app).")]
+    public bool showGUI = true;
+    // Share of note onsets with a fingertip on the right key, per version (filled after the fit).
+    public readonly List<float> HitRates = new List<float>();
     [Tooltip("Manual placement (player space): centre of middle C, and one white-key step.")]
     public Vector3 manualMiddleC = new Vector3(0, -0.05f, 0);
     public Vector3 manualStep = new Vector3(0.0235f, 0, 0);
@@ -42,11 +46,11 @@ public class MidiKeyboard : MonoBehaviour
     [Header("Look")]
     [Tooltip("A fingertip within this many key widths (along the keyboard) counts as on the key.")]
     public float tolerance = 0.5f;
-    public Color whiteColor = new Color(0.97f, 0.96f, 0.93f);
+    public Color whiteColor = new Color(0.89f, 0.89f, 0.86f);
     public Color blackColor = new Color(0.09f, 0.09f, 0.11f);
     public Color rightColor = new Color(0.95f, 0.55f, 0.15f);
     public Color leftColor = new Color(0.25f, 0.55f, 0.95f);
-    public Color missColor = new Color(0.9f, 0.15f, 0.15f);
+    public Color missColor = new Color(0.84f, 0.23f, 0.25f);
 
     static readonly int[] TipIds = { 744, 320, 443, 554, 671 };   // MANO thumb..pinky
     const int ManoVerts = 778;
@@ -56,6 +60,8 @@ public class MidiKeyboard : MonoBehaviour
     class Key { public Transform tr; public Vector3 restPos; public Renderer rend; public bool black; }
 
     Note[] _notes;
+    GameObject _root;
+    void OnDestroy() { if (_root != null) Destroy(_root); }
     readonly Dictionary<int, Key> _keys = new Dictionary<int, Key>();
     Material _white, _black, _right, _left, _miss;
     bool _built;
@@ -80,7 +86,7 @@ public class MidiKeyboard : MonoBehaviour
     static void AutoSetup()
     {
         var p = FindObjectOfType<HandMotionPlayer>();
-        if (p == null || FindObjectOfType<MidiKeyboard>() != null) return;
+        if (p == null || FindObjectOfType<MidiKeyboard>() != null || File.Exists(Path.Combine(Application.streamingAssetsPath, "demo", "library.json"))) return;
         var first = p.variantFiles != null && p.variantFiles.Length > 0 ? p.variantFiles[0] : p.fileName;
         var stem = Path.GetFileNameWithoutExtension(first);
         int cut = stem.LastIndexOf('_');
@@ -214,8 +220,9 @@ public class MidiKeyboard : MonoBehaviour
                 }
             for (int k = 0; k < 3; k++) Refit(c, u, ref po, ref pv, 0.5f);
             float cost = Cost(c, u, po, pv, 2f);
-            if (cost < bestCost) { bestCost = cost; bo = po; bv = pv; }
+            if ((!player.pianoPlane || pv.x > 0.001f) && cost < bestCost) { bestCost = cost; bo = po; bv = pv; }
         }
+        if (bestCost == float.MaxValue) { why="no ascending keyboard fit"; return false; }
         _o = bo; _v = bv;
         // key surface at the median depth of the fingertips that played
         var zs = new List<float>();
@@ -259,11 +266,13 @@ public class MidiKeyboard : MonoBehaviour
                 foreach (var p in vs) hc += p / vs.Length;
             }
             foreach (var t in Tips(0, Mathf.Clamp(fitVariant, 0, player.VariantCount - 1))) tc += t / 10f;
-            if (Vector3.Dot(n, tc - hc * 0.5f) < 0) n = -n;
+            if (!player.pianoPlane && Vector3.Dot(n, tc - hc * 0.5f) < 0) n = -n;
         }
+        Debug.Log($"Keyboard orientation, rising pitch {along.ToString("F3")}, key front to back {n.ToString("F3")}");
         var rot = Quaternion.LookRotation(n, Vector3.back);   // local z = key length, local y = toward camera
 
         var root = new GameObject("MidiKeyboard").transform;
+        _root = root.gameObject;
         root.SetParent(player.transform, false);
         int lo = lowNote, hi = highNote;
         if (_notes.Length > 0) { lo = Mathf.Max(lowNote, _notes.Min(x => x.pitch) - 12); hi = Mathf.Min(highNote, _notes.Max(x => x.pitch) + 12); }
@@ -287,6 +296,33 @@ public class MidiKeyboard : MonoBehaviour
             rend.sharedMaterial = black ? _black : _white;
             _keys[m] = new Key { tr = cube.transform, restPos = centre, rend = rend, black = black };
         }
+        // The case follows the same fitted coordinate frame as the keys.
+        float a0=KeyCoord(lo), a1=KeyCoord(hi);
+        var mid=_o+(a0+a1)*0.5f*_v;
+        float span=a1-a0+1;
+        Material Finish(Color color,float smooth,float metal=0) {
+            var mat=new Material(Shader.Find("Standard")); mat.color=color;
+            mat.SetFloat("_Glossiness",smooth); mat.SetFloat("_Metallic",metal); return mat;
+        }
+        var wood=Finish(new Color(0.105f,0.125f,0.16f),0.66f);
+        var ebony=Finish(new Color(0.038f,0.049f,0.066f),0.5f);
+        var brass=Finish(new Color(0.87f,0.64f,0.32f),0.55f,0.28f);
+        var felt=Finish(new Color(0.64f,0.08f,0.12f),0.11f);
+        void Case(string label,Material mat,float x,float y,float z,float width,float length,float height) {
+            var item=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            item.name=label; Destroy(item.GetComponent<Collider>());
+            item.transform.SetParent(root,false);item.transform.localRotation=rot;
+            item.transform.localPosition=new Vector3(mid.x,mid.y,_depth)+w*(x*along+y*n+z*Vector3.forward);
+            item.transform.localScale=w*new Vector3(width,height,length);
+            item.GetComponent<Renderer>().sharedMaterial=mat;
+        }
+        Case("Key bed",ebony,0,1.62f,1.34f,span+2.6f,7.5f,0.7f);
+        Case("Front lip",wood,0,-1.92f,0.85f,span+2.6f,0.53f,0.6f);
+        Case("Fallboard",wood,0,5.72f,-0.26f,span+2.6f,1.55f,1.64f);
+        Case("Felt",felt,0,4.87f,-0.19f,span,0.14f,0.6f);
+        Case("Inlay",brass,0,5.36f,-1.1f,span+2.6f,0.065f,0.05f);
+        foreach (int side in new int[]{-1,1})
+            Case("Cheek",wood,side*(span/2+0.65f),1.63f,0.26f,1.28f,6.6f,1.68f);
         ComputeHitRates();
     }
 
@@ -294,7 +330,7 @@ public class MidiKeyboard : MonoBehaviour
 
     void ComputeHitRates()
     {
-        _hitText.Clear();
+        _hitText.Clear(); HitRates.Clear();
         if (!HasMano) return;
         var on = Onsets();
         if (on.Count == 0) return;
@@ -308,6 +344,7 @@ public class MidiKeyboard : MonoBehaviour
                 if (d < tolerance) hits++;
                 sum += d;
             }
+            HitRates.Add(hits / (float)on.Count);
             _hitText.Add($"{player.GetVariantName(vi)}: {100f * hits / on.Count:F0}% on key, mean {sum / on.Count * 23.5f:F0} mm");
         }
     }
@@ -347,6 +384,7 @@ public class MidiKeyboard : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showGUI) return;
         GUI.Label(new Rect(10, 52, 900, 20), _status);
         for (int i = 0; i < _hitText.Count; i++)
             GUI.Label(new Rect(10, 72 + 18 * i, 900, 20), (i == player.Variant ? "> " : "  ") + _hitText[i]);

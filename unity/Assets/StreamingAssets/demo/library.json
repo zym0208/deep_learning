@@ -1,0 +1,138 @@
+{
+  "songs": [
+    {
+      "title": "Clip 1",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1jq4y1Q7tc_seq_0008.wav",
+      "gt": "BV1jq4y1Q7tc_seq_0008_gt.hmotion",
+      "ai": "BV1jq4y1Q7tc_seq_0008_s2c.hmotion",
+      "notes": "BV1jq4y1Q7tc_seq_0008_notes.json",
+      "ours": "BV1jq4y1Q7tc_seq_0008_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 2",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1du411X7Su_seq_0003.wav",
+      "gt": "BV1du411X7Su_seq_0003_gt.hmotion",
+      "ai": "BV1du411X7Su_seq_0003_s2c.hmotion",
+      "notes": "BV1du411X7Su_seq_0003_notes.json",
+      "ours": "BV1du411X7Su_seq_0003_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 3",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1F24y1y7Zt_seq_0003.wav",
+      "gt": "BV1F24y1y7Zt_seq_0003_gt.hmotion",
+      "ai": "BV1F24y1y7Zt_seq_0003_s2c.hmotion",
+      "notes": "BV1F24y1y7Zt_seq_0003_notes.json",
+      "ours": "BV1F24y1y7Zt_seq_0003_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 4",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1CK411U7yT_seq_0011.wav",
+      "gt": "BV1CK411U7yT_seq_0011_gt.hmotion",
+      "ai": "BV1CK411U7yT_seq_0011_s2c.hmotion",
+      "notes": "BV1CK411U7yT_seq_0011_notes.json",
+      "ours": "BV1CK411U7yT_seq_0011_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 5",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1qh411b7Tc_seq_0002.wav",
+      "gt": "BV1qh411b7Tc_seq_0002_gt.hmotion",
+      "ai": "BV1qh411b7Tc_seq_0002_s2c.hmotion",
+      "notes": "BV1qh411b7Tc_seq_0002_notes.json",
+      "ours": "BV1qh411b7Tc_seq_0002_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 6",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1wf4y1K76n_seq_0011.wav",
+      "gt": "BV1wf4y1K76n_seq_0011_gt.hmotion",
+      "ai": "BV1wf4y1K76n_seq_0011_s2c.hmotion",
+      "notes": "BV1wf4y1K76n_seq_0011_notes.json",
+      "ours": "BV1wf4y1K76n_seq_0011_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 7",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1nM4y157ar_seq_0003.wav",
+      "gt": "BV1nM4y157ar_seq_0003_gt.hmotion",
+      "ai": "BV1nM4y157ar_seq_0003_s2c.hmotion",
+      "notes": "BV1nM4y157ar_seq_0003_notes.json",
+      "ours": "BV1nM4y157ar_seq_0003_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 8",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1Ua411j7sj_seq_0004.wav",
+      "gt": "BV1Ua411j7sj_seq_0004_gt.hmotion",
+      "ai": "BV1Ua411j7sj_seq_0004_s2c.hmotion",
+      "notes": "BV1Ua411j7sj_seq_0004_notes.json",
+      "ours": "BV1Ua411j7sj_seq_0004_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 9",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1RZ4y1u7UF_seq_0003.wav",
+      "gt": "BV1RZ4y1u7UF_seq_0003_gt.hmotion",
+      "ai": "BV1RZ4y1u7UF_seq_0003_s2c.hmotion",
+      "notes": "BV1RZ4y1u7UF_seq_0003_notes.json",
+      "ours": "BV1RZ4y1u7UF_seq_0003_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 10",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1zL4y1e7nf_seq_0004.wav",
+      "gt": "BV1zL4y1e7nf_seq_0004_gt.hmotion",
+      "ai": "BV1zL4y1e7nf_seq_0004_s2c.hmotion",
+      "notes": "BV1zL4y1e7nf_seq_0004_notes.json",
+      "ours": "BV1zL4y1e7nf_seq_0004_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 11",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1LU4y1A7zd_seq_0008.wav",
+      "gt": "BV1LU4y1A7zd_seq_0008_gt.hmotion",
+      "ai": "BV1LU4y1A7zd_seq_0008_s2c.hmotion",
+      "notes": "BV1LU4y1A7zd_seq_0008_notes.json",
+      "ours": "BV1LU4y1A7zd_seq_0008_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 12",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1eg41157bY_seq_0010.wav",
+      "gt": "BV1eg41157bY_seq_0010_gt.hmotion",
+      "ai": "BV1eg41157bY_seq_0010_s2c.hmotion",
+      "notes": "BV1eg41157bY_seq_0010_notes.json",
+      "ours": "BV1eg41157bY_seq_0010_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 13",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1yN411y7hX_seq_0010.wav",
+      "gt": "BV1yN411y7hX_seq_0010_gt.hmotion",
+      "ai": "BV1yN411y7hX_seq_0010_s2c.hmotion",
+      "notes": "BV1yN411y7hX_seq_0010_notes.json",
+      "ours": "BV1yN411y7hX_seq_0010_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 14",
+      "subtitle": "HCAA + S2C   /   8 s",
+      "audio": "BV1M64y1w7wx_seq_0007.wav",
+      "gt": "BV1M64y1w7wx_seq_0007_gt.hmotion",
+      "ai": "BV1M64y1w7wx_seq_0007_s2c.hmotion",
+      "notes": "BV1M64y1w7wx_seq_0007_notes.json",
+      "ours": "BV1M64y1w7wx_seq_0007_hcaa.hmotion"
+    },
+    {
+      "title": "Clip 15",
+      "subtitle": "S2C only   /   8 s",
+      "audio": "BV1YL4y1F77j_seq_0001.wav",
+      "gt": "BV1YL4y1F77j_seq_0001_gt.hmotion",
+      "ai": "BV1YL4y1F77j_seq_0001_s2c.hmotion",
+      "notes": "BV1YL4y1F77j_seq_0001_notes.json"
+    }
+  ]
+}

@@ -72,3 +72,15 @@ python tools/analyze_motion.py cache/<clip>_s2c.npz cache/<clip>_refined.npz --s
 源码以普通文件随主仓库管理，不需要额外初始化子模块。官方版本记录在
 [`UPSTREAM.json`](third_party/S2C/UPSTREAM.json)，目录用法见
 [`INTEGRATION.md`](third_party/S2C/INTEGRATION.md)。本次仅导入源码，未下载权重、数据或启动训练。
+
+## Final deliverables (December 2026)
+
+| Folder | Contents |
+|---|---|
+| `report/` | Final English report (PDF + Word), A1 poster (PDF + PPTX), poster talk and Q&A notes, demo notes |
+| `unity/` | Unity 2022.3 project of the piano-hands demo player (HCAA / S2C / Reference switching, key-hit colouring, "My music" live generation) |
+| `live_inference/` | Python side of live generation: audio → transcription → Model 2 + HCAA (step 14000) → MANO `.hmotion` |
+| `experiments/ablation/` | Self-attention vs. HCAA control: training, prediction, evaluation scripts, `comparison.csv`, `Results.md` |
+| `experiments/eval_results/` | Five-system matched evaluation tables (196 clips motion, 147 clips key hit) and the clip audit |
+
+Not in git: MANO model files, MANO-derived `.hmotion` meshes, dataset audio, checkpoints and the Unity build. The live scripts expect them under `D:/PianoDemo/` (see `report/DEMO_NOTES.md`).

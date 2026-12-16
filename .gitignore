@@ -15,3 +15,12 @@ unity/UserSettings/
 # MANO-derived files (research licence, never commit)
 mano_right.json
 *.pkl
+
+# Demo data that stays local (MANO-derived meshes, dataset audio, Unity builds)
+*.hmotion
+!unity/Assets/StreamingAssets/dummy.hmotion
+unity/Assets/StreamingAssets/demo/*.wav
+unity/Assets/Audio/
+unity/Build/
+tips.npz
+MANO_RIGHT*
