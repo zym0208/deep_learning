@@ -321,15 +321,19 @@
   ],
   [
    "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
-   "S2C released, no batch-1 mask (3 sampling seeds)"
+   "S2C released (official inference) (3 sampling seeds)"
   ],
   [
    "S2C released U-Net + fine-tuned wrist (3 sampling seeds)",
-   "S2C released, no batch-1 mask (3 sampling seeds)"
+   "S2C released (official inference) (3 sampling seeds)"
   ],
   [
    "S2C fine-tuned U-Net + fine-tuned wrist (3 sampling seeds)",
-   "S2C released, no batch-1 mask (3 sampling seeds)"
+   "S2C released (official inference) (3 sampling seeds)"
+  ],
+  [
+   "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
+   "S2C ft_real step 1000 (official inference) (3 sampling seeds)"
   ]
  ]
 }
