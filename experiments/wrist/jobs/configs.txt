@@ -1,0 +1,17 @@
+c00_orig|0|--iters 0 --load_posi POSI_CKPT
+c01_repro|0 1 2|
+c02_velmask|0 1 2|--vel_mask 1
+c03_lr|0 1 2|--lr 2e-4 --sched cosine --warmup 500
+c04_lr_velmask|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1
+c05_lr_velmask_amp1|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1
+c06_lr_novel|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --w_vel 0
+c07_lr_velmask_cqt|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --extra cqt
+c08_lr_velmask_amp1_cqt|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --extra cqt
+c09_lr_velmask_midi|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --extra midi
+c10_lr_velmask_amp1_midi|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --extra midi
+c11_lr_velmask_amp5|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 5
+c12_lr_velmask_l2|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --loss l2
+c13_lr_velmask_masknone|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --mask none
+c14_lr_velmask_maskalibi|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --mask alibi
+c15_lr_velmask_amp1_30k|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --iters 30000
+c16_midi_only_amp1|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --extra midi --no_audio
