@@ -12,12 +12,22 @@
 #SBATCH -o wrist_s2_%j.log
 # Stage 2 retrained on top of a new stage 1 run, then test predictions for the shared evaluation.
 # Same command as Parnia's m2f_diff baseline (U-Net 256, 20k iterations, lr 5e-5, batch 8);
-# only --piano2posi_path differs.     RUN=c05_lr_velmask_amp1_s0 sbatch s2.slurm
-# Resubmitting with the same RUN resumes training from the last checkpoint.
+# only --piano2posi_path differs.
+#   PICK=A sbatch --dependency=afterany:<stage 1 array> s2.slurm   # stage 1 chosen on validation
+#   PICK=B ...                                                       # (select_stage1.py: A accuracy, B movement)
+#   RUN=c05_lr_velmask_amp1_s0 sbatch s2.slurm                       # a given run
+# Resubmitting with the same RUN / PICK resumes training from the last checkpoint.
 set -eo pipefail
 cd $SLURM_SUBMIT_DIR; source env.sh
-: ${RUN:?set RUN=<run folder name in $OUT/runs>}
 W=$SLURM_SUBMIT_DIR/..
+mkdir -p $OUT/s2
+if [ -z "$RUN" ]; then
+  : ${PICK:?set PICK=A or B, or RUN=<run folder in $OUT/runs>}
+  ( flock 9; [ -f $OUT/s2/selection.json ] || python $W/select_stage1.py --cache $OUT/cache --runs $OUT/runs --out $OUT/s2 ) 9>$OUT/s2/.select.lock
+  [ -f $OUT/s2/pick_$PICK.txt ] || { echo "no pick $PICK (see $OUT/s2/selection.json)"; exit 0; }
+  RUN=$(cat $OUT/s2/pick_$PICK.txt)
+fi
+echo "stage 1 run: $RUN"
 POSI=$OUT/s2/posi_$RUN; LOGS=$OUT/s2/logs; PRED=$OUT/s2/pred_$RUN
 [ -f $POSI/args.txt ] || python $W/export_posi.py --run $OUT/runs/$RUN --orig $S/m2f_posi_tf4 --out $POSI
 cat $POSI/SOURCE.txt
@@ -45,3 +55,10 @@ a, b = ids(sys.argv[1]), ids(sys.argv[2])
 print('clips', len(a), 'same order as cache_m2_hcaa:', a == b)
 PY
 ls $PRED | wc -l
+# registry entry for the shared evaluation (experiments/unified_eval)
+NAME="Model 2 + new stage 1 (${PICK:+pick $PICK, }$RUN)"
+python - "$NAME" "$PRED" > $OUT/s2/entry_${PICK:-$RUN}.json <<'PY'
+import json, sys
+print(json.dumps({"name": sys.argv[1], "config": sys.argv[1], "dir": sys.argv[2], "run": 0}))
+PY
+cat $OUT/s2/entry_${PICK:-$RUN}.json
