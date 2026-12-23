@@ -82,6 +82,8 @@ def main():
                 ax.text(max(hii, vi, 0) + 0.02 * xmax, yi, f"{vi:.2f}", va="center", fontsize=7, color=INK)
             ax.set_title(title, fontsize=9, loc="left", color=INK)
             ax.set_xlim(0, xmax)
+            from matplotlib.ticker import MaxNLocator
+            ax.xaxis.set_major_locator(MaxNLocator(4))
             style(ax)
             ax.grid(False)
         axes[0].set_yticks(y)
@@ -96,7 +98,14 @@ def main():
     for d in (res / "models").iterdir():
         meta = json.loads((d / "meta.json").read_text())
         per.setdefault(meta.get("config", meta["name"]), d)
-    sc = [m for m in main_models if m in per][:3]
+    sc, seen = [], []
+    for m in main_models:                    # models sharing one wrist predictor are drawn once
+        if m not in per or len(sc) == 3:
+            continue
+        sig = tuple(round(x["wrist_sd_xy_mm_pred"], 3) for x in rows(per[m] / "motion.csv") if x["hand"] == "right")
+        if sig not in seen:
+            seen.append(sig)
+            sc.append(m)
     if sc:
         fig, ax = plt.subplots(figsize=(4.2, 4.0), dpi=200)
         mx = 0
