@@ -113,6 +113,153 @@
    "config": "Model 2 + HCAA cross (seeded, step 19999, singleton mask)",
    "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_final",
    "run": 1
+  },
+  {
+   "name": "S2C released (official inference) seed 0",
+   "config": "S2C released (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_on/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C released (official inference) seed 1",
+   "config": "S2C released (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_on/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C released (official inference) seed 2",
+   "config": "S2C released (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_on/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C released, no batch-1 mask seed 0",
+   "config": "S2C released, no batch-1 mask (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_off/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C released, no batch-1 mask seed 1",
+   "config": "S2C released, no batch-1 mask (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_off/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C released, no batch-1 mask seed 2",
+   "config": "S2C released, no batch-1 mask (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_off/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C released, no mask in wrist predictor seed 0",
+   "config": "S2C released, no mask in wrist predictor (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posioff/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C released, no mask in wrist predictor seed 1",
+   "config": "S2C released, no mask in wrist predictor (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posioff/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C released, no mask in wrist predictor seed 2",
+   "config": "S2C released, no mask in wrist predictor (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posioff/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C ft_real step 1000 (official inference) seed 0",
+   "config": "S2C ft_real step 1000 (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ftreal_on/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C ft_real step 1000 (official inference) seed 1",
+   "config": "S2C ft_real step 1000 (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ftreal_on/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C ft_real step 1000 (official inference) seed 2",
+   "config": "S2C ft_real step 1000 (official inference) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ftreal_on/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C released U-Net + fine-tuned wrist seed 0",
+   "config": "S2C released U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posift/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C released U-Net + fine-tuned wrist seed 1",
+   "config": "S2C released U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posift/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C released U-Net + fine-tuned wrist seed 2",
+   "config": "S2C released U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/pre_posift/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C fine-tuned U-Net (val-selected) seed 0",
+   "config": "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C fine-tuned U-Net (val-selected) seed 1",
+   "config": "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C fine-tuned U-Net (val-selected) seed 2",
+   "config": "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best/seed2",
+   "run": 0,
+   "sample_seed": 2
+  },
+  {
+   "name": "S2C fine-tuned U-Net + fine-tuned wrist seed 0",
+   "config": "S2C fine-tuned U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best_posift/seed0",
+   "run": 0,
+   "sample_seed": 0
+  },
+  {
+   "name": "S2C fine-tuned U-Net + fine-tuned wrist seed 1",
+   "config": "S2C fine-tuned U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best_posift/seed1",
+   "run": 0,
+   "sample_seed": 1
+  },
+  {
+   "name": "S2C fine-tuned U-Net + fine-tuned wrist seed 2",
+   "config": "S2C fine-tuned U-Net + fine-tuned wrist (3 sampling seeds)",
+   "dir": "/scratch/leuven/394/vsc39484/s2c_ft2/preds/ft_best_posift/seed2",
+   "run": 0,
+   "sample_seed": 2
   }
  ],
  "comparisons": [
@@ -159,6 +306,30 @@
   [
    "Model 2 + HCAA cross seed 1 (singleton mask)",
    "Model 2 + HCAA cross seed 1"
+  ],
+  [
+   "S2C released, no batch-1 mask (3 sampling seeds)",
+   "S2C released (official inference) (3 sampling seeds)"
+  ],
+  [
+   "S2C released, no mask in wrist predictor (3 sampling seeds)",
+   "S2C released (official inference) (3 sampling seeds)"
+  ],
+  [
+   "S2C ft_real step 1000 (official inference) (3 sampling seeds)",
+   "S2C released (official inference) (3 sampling seeds)"
+  ],
+  [
+   "S2C fine-tuned U-Net (val-selected) (3 sampling seeds)",
+   "S2C released, no batch-1 mask (3 sampling seeds)"
+  ],
+  [
+   "S2C released U-Net + fine-tuned wrist (3 sampling seeds)",
+   "S2C released, no batch-1 mask (3 sampling seeds)"
+  ],
+  [
+   "S2C fine-tuned U-Net + fine-tuned wrist (3 sampling seeds)",
+   "S2C released, no batch-1 mask (3 sampling seeds)"
   ]
  ]
 }
