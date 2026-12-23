@@ -55,6 +55,7 @@ Definitions are in the module docstrings: `ueval/motion.py`, `ueval/keys.py`, `u
 
 - `evaluate.py` scores clips (needs the private `tips.npz` from `../ablation/prepare_tips.py`; MANO-derived, never share it) and writes `results/models/<name>/{motion.csv, keys.csv, meta.json}`.
 - `report.py` builds `tables.md`, `summary.csv`, `paired.csv`, `keys_curves.csv`, `runs.csv` from those CSVs alone (runs anywhere, no MANO).
+- `figures.py` draws amplitude bars, per-clip wrist scatter, key-hit tolerance curves and the sampling-speed panels from the same CSVs.
 - `check_reproduction.py` compares with the December numbers (motion metrics must match).
 - `eval.slurm` runs all three on a wICE CPU node and packs the MANO-free results into a `.tgz`.
 - Tests: `pytest tests/test_unified_eval.py` (synthetic data, no MANO).

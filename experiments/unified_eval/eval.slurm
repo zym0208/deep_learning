@@ -30,6 +30,7 @@ else
   python -u evaluate.py --registry "$REG" --kin "$KIN" --out "$OUT" --baselines
 fi
 python report.py --results "$OUT" --registry "$REG"
+python figures.py --results "$OUT" || echo "(figures failed: matplotlib?)"
 python check_reproduction.py "$OUT/report/summary.csv" || echo "(see differences above)"
 # small, MANO-free outputs for the report thread
 tar czf "$OUT/../ueval_results_$(date +%m%d_%H%M).tgz" -C "$OUT" report models notes
