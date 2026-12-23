@@ -168,3 +168,71 @@ def test_train_patches_apply_to_official_script():
     assert run_variant.patch_train(out) == out                    # idempotent
     i_last, i_best = out.index("last_state.pt"), out.index("if iteration % args.save_every_n_iteration")
     assert i_last < i_best
+
+
+@pytest.mark.parametrize("fusion", ["cross", "gated"])
+def test_batch_members_are_independent(fusion):
+    """Batched sampling (predict_batched.py) = one clip at a time without the batch-1 mask:
+    no layer mixes samples of a batch (GroupNorm and attention are per sample)."""
+    orig = dd.Unet1D.set_xcond
+    try:
+        run_variant.drop_singleton_mask(dd)
+        torch.manual_seed(0)
+        net = tsu.make_unet(fusion)(**KW).eval()
+        with torch.no_grad():
+            net.hand_gated_attn.gate.fill_(0.5) if fusion == "gated" else None
+            x, g, c, t = inputs(b=3)
+            full = run(net, x, g, c, t)
+            for k in range(3):
+                one = run(net, x[k:k + 1], g[k:k + 1], c[k:k + 1], t[k:k + 1])
+                assert torch.allclose(one[0], full[k], atol=1e-5)
+    finally:
+        dd.Unet1D.set_xcond = orig
+
+
+def test_predict_batched_runs(tmp_path, monkeypatch):
+    """predict_batched.py end to end with stand-ins for the dataset and stage 1."""
+    import json
+    import runpy
+    import numpy as np
+    n = 240
+    exp = tmp_path / "exp"; exp.mkdir()
+    json.dump(dict(unet_dim=16, bs_dim=96, xyz_guide=True, train_sec=8, timesteps=3,
+                   encoder_type="transformer", num_layer=1, hidden_type="audio_f"), open(exp / "args.txt", "w"))
+    json.dump(dict(wav2vec_path="hubert-base"), open(exp / "args_posi.txt", "w"))
+    clips = [dict(clip=f"v{i}_seq_0000", up="u", video=f"v{i}") for i in range(5)]
+    json.dump({"test": clips}, open(tmp_path / "splits.json", "w"))
+
+    class DS:
+        def __init__(self, args, phase):
+            self.file_list = [("u", c["video"], c["clip"]) for c in clips]
+        def __getitem__(self, i, flag):
+            r = np.random.default_rng(i)
+            return {"audio": r.normal(size=(n, 8)).astype(np.float32),
+                    "right": r.normal(size=(n, 52)).astype(np.float32),
+                    "left": r.normal(size=(n, 52)).astype(np.float32)}, None
+
+    class Posi(torch.nn.Module):
+        def __init__(self, a):
+            super().__init__(); self.lin = torch.nn.Linear(8, 768)
+        def forward(self, audio, frame_num, return_hidden=False):
+            h = self.lin(audio)
+            return torch.tanh(h[..., :6]), h
+
+    monkeypatch.setitem(sys.modules, "datasets.PianoPose", types.SimpleNamespace(PianoPose=DS))
+    monkeypatch.setitem(sys.modules, "models.piano2posi", types.SimpleNamespace(Piano2Posi=Posi))
+    monkeypatch.setattr(dd, "Unet1D", tsu.make_unet("gated"))
+    unet = dd.Unet1D(dim=16, dim_mults=(1, 2, 4, 8), channels=96, condition=True, guide=True, guide_dim=6,
+                     condition_dim=768, encoder_type="transformer", num_layer=1)
+    m = GaussianDiffusion1D_piano2pose(unet, Posi(None), seq_length=n, timesteps=3, objective="pred_v")
+    torch.save({"state_dict": m.state_dict(), "iteration": 19999}, exp / "final_state.pt")
+    # CPU stand-in for .cuda()
+    monkeypatch.setattr(torch.Tensor, "cuda", lambda self, *a, **k: self)
+    monkeypatch.setattr(torch.nn.Module, "to", lambda self, *a, **k: self)
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["predict_batched.py", "--exp_path", str(exp), "--data_root", "x",
+                                      "--out", str(out), "--clips_from", str(tmp_path / "splits.json"), "--batch", "2"])
+    runpy.run_path(str(Path(__file__).resolve().parents[1] / "model2" / "predict_batched.py"), run_name="__main__")
+    assert json.load(open(out / "splits.json"))["test"] == clips
+    p = np.load(out / "v3_seq_0000_s2c.npz"); g = np.load(out / "v3_seq_0000_gt.npz")
+    assert p["right_pose"].shape == (n, 48) and p["left_trans"].shape == (n, 3) and g["valid_left"].shape == (n,)

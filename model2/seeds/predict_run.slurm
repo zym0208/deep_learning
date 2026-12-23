@@ -7,6 +7,7 @@
 #   sbatch --export=ALL,VARIANT=gated,SEED=1 predict_run.slurm
 # CKPT=best uses the lowest-validation checkpoint instead; MASK=1 keeps the singleton mask
 # (as in the December predictions); output folder names say which was used.
+# PRED=single uses PianoMotion10M's per-clip cache_predictions_m2.py instead of predict_batched.py.
 #SBATCH -A lp_deeplearning_gt_2026b
 #SBATCH -M wice
 #SBATCH -p gpu_h100
@@ -43,8 +44,16 @@ fi
 FLAG=""; TAG=$CKPT; [ "$MASK" = 0 ] && FLAG="--no_singleton_mask" && TAG=${TAG}_nomask
 OUT=$PREDROOT/${NAME}_$TAG
 echo "predict $NAME with $CK ($TAG) -> $OUT"
-python "$REPO/model2/run_variant.py" --variant "$VARIANT" $FLAG cache_predictions_m2.py \
-  --exp_path "$L" --ckpt "$CK" --data_root "$DATA" --mode test --n_clips 197 --out "$OUT"
+if [ "$MASK" = 0 ] && [ "${PRED:-batched}" = batched ]; then
+  # batched sampler (~20x faster); stage 1 per clip as before; falls back to the per-clip script
+  python "$REPO/model2/run_variant.py" --variant "$VARIANT" "$REPO/model2/predict_batched.py" \
+    --exp_path "$L" --ckpt "$CK" --data_root "$DATA" --out "$OUT" \
+  || { echo "batched prediction failed, falling back to cache_predictions_m2.py"; BATCHED_FAILED=1; }
+fi
+if [ "$MASK" != 0 ] || [ "${PRED:-batched}" != batched ] || [ -n "$BATCHED_FAILED" ]; then
+  python "$REPO/model2/run_variant.py" --variant "$VARIANT" $FLAG cache_predictions_m2.py \
+    --exp_path "$L" --ckpt "$CK" --data_root "$DATA" --mode test --n_clips 197 --out "$OUT"
+fi
 echo "$CK" > "$OUT/checkpoint.txt"
 
 # same 197 clips, same order as the December caches
