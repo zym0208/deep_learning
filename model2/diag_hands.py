@@ -15,7 +15,13 @@ global orientation directly, for both hands, plus three checks of how the hands 
                gap_pred < gap_gt means the model makes the two hands more alike than they are.
   copy_deg     angle between this hand's PREDICTED orientation and the OTHER hand's GT
                orientation. If cross-hand attention copies the other hand, copy_deg - glob_deg
-               shrinks compared with the control.
+               shrinks compared with the control (own_both_deg = glob_deg on the same both-valid frames).
+               This difference also shrinks with plain noise, so the main copying measure is
+  copy_beta    least-squares coefficient of the prediction error along the direction from the
+               hand's GT orientation to the other hand's GT orientation (0 = no pull, 1 = copy).
+               A model that regresses toward the average hand pose also gets beta > 0 (both
+               hands sit near that average), so read it RELATIVE to the self control, which has
+               no path between the hands. (S2C pretrained on 28 local clips: 0.19 right, 0.33 left.)
 
 Input: one folder per run with <clip>_s2c.npz predictions and the matching <clip>_gt.npz
 (cache_predictions_m2.py format; any folder with the same GT works, use --gt_dir to share one).
@@ -35,7 +41,7 @@ from pathlib import Path
 import numpy as np
 
 COLS = ["frames", "glob_deg", "fingers_deg", "rot_all_deg", "jit_pred", "jit_gt",
-        "both_frames", "gap_pred", "gap_gt", "copy_deg"]
+        "both_frames", "gap_pred", "gap_gt", "copy_deg", "own_both_deg", "copy_beta"]
 
 
 def rodrigues(aa):
@@ -51,6 +57,27 @@ def rodrigues(aa):
 def geodesic_deg(a, b):
     R = np.swapaxes(rodrigues(a), -1, -2) @ rodrigues(b)
     return np.degrees(np.arccos(np.clip((np.trace(R, axis1=-2, axis2=-1) - 1) / 2, -1, 1)))
+
+
+def log_rot(R):
+    """rotation matrices (..., 3, 3) -> axis-angle vectors (..., 3) (angles < 180 deg)"""
+    c = np.clip((np.trace(R, axis1=-2, axis2=-1) - 1) / 2, -1, 1)
+    th = np.arccos(c)
+    w = np.stack([R[..., 2, 1] - R[..., 1, 2], R[..., 0, 2] - R[..., 2, 0], R[..., 1, 0] - R[..., 0, 1]], -1)
+    s = np.sin(th)
+    f = np.where(s > 1e-6, th / np.maximum(2 * s, 1e-12), 0.5)
+    return w * f[..., None]
+
+
+def copy_beta(p, g, go):
+    """Least-squares pull of the prediction toward the other hand, in the GT hand's frame:
+    e = log(Rg^T Rp) (prediction error), d = log(Rg^T Rgo) (direction to the other hand's GT),
+    beta = sum(e.d) / sum(d.d). 0 = no systematic pull (random error is orthogonal on average),
+    1 = the prediction equals the other hand's orientation."""
+    Rg_t = np.swapaxes(rodrigues(g), -1, -2)
+    e = log_rot(Rg_t @ rodrigues(p))
+    d = log_rot(Rg_t @ rodrigues(go))
+    return float((e * d).sum() / max((d * d).sum(), 1e-12))
 
 
 def clip_rows(pred, gt):
@@ -79,8 +106,10 @@ def clip_rows(pred, gt):
             r["gap_pred"] = geodesic_deg(p[both, 0], po[both, 0]).mean()
             r["gap_gt"] = geodesic_deg(g[both, 0], go[both, 0]).mean()
             r["copy_deg"] = geodesic_deg(p[both, 0], go[both, 0]).mean()
+            r["own_both_deg"] = geodesic_deg(p[both, 0], g[both, 0]).mean()
+            r["copy_beta"] = copy_beta(p[both, 0], g[both, 0], go[both, 0])
         else:
-            r.update(gap_pred=np.nan, gap_gt=np.nan, copy_deg=np.nan)
+            r.update(gap_pred=np.nan, gap_gt=np.nan, copy_deg=np.nan, own_both_deg=np.nan, copy_beta=np.nan)
         rows[s] = r
     return rows
 
@@ -121,19 +150,19 @@ def main():
             w.writerow({k: (f"{v:.6f}" if isinstance(v, float) else v) for k, v in r.items()})
     print("wrote", len(out), "rows to", a.out)
 
-    # quick frame-weighted look (the proper statistics are in seed_summary.py)
+    # quick frame-weighted look (the proper statistics are in diag_summary.py)
     for hand in ("right", "left"):
         print(f"\n{hand} hand  (frame-weighted means)")
-        print(f"{'run':18s}" + "".join(f"{c:>12s}" for c in COLS[1:]))
+        print(f"{'run':18s}" + "".join(f"{c:>13s}" for c in COLS[1:]))
         for variant, seed, _ in a.run:
             rs = [r for r in out if r["variant"] == variant and r["seed"] == seed and r["hand"] == hand]
             line = f"{variant + ' s' + seed:18s}"
             for c in COLS[1:]:
-                wk = "both_frames" if c in ("gap_pred", "gap_gt", "copy_deg") else "frames"
+                wk = "both_frames" if c in ("gap_pred", "gap_gt", "copy_deg", "own_both_deg", "copy_beta") else "frames"
                 x = np.array([r[c] for r in rs], float)
                 w = np.array([r[wk] for r in rs], float)
                 ok = np.isfinite(x) & (w > 0)
-                line += f"{np.average(x[ok], weights=w[ok]) if ok.any() else np.nan:12.3f}"
+                line += f"{np.average(x[ok], weights=w[ok]) if ok.any() else np.nan:13.3f}"
             print(line)
 
 
