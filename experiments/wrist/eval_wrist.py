@@ -276,6 +276,12 @@ def main():
             f.write(f"## Differences to {a.ref} (95% paired bootstrap over clips)\n\n| system | hand | metric | diff | CI |\n|---|---|---|---:|---|\n")
             for b in boot:
                 f.write(f"| {b['system']} | {b['hand']} | {b['metric']} | {b['diff']:+.3f} | [{b['lo']:+.3f}, {b['hi']:+.3f}] |\n")
+    # small trajectory export for figures: the 6 test clips with the most right-hand movement
+    mv = sorted(common["right"], key=lambda c: -pc[names[0]][c]["right"]["ref_sd_x"])[:6]
+    keep = [n for n in names if not n.endswith("flattened")]
+    np.savez_compressed(out / "traj_examples.npz", clips=np.array(mv), names=np.array(keep),
+                        gt=np.stack([labs[c] for c in mv]),
+                        pred=np.stack([np.stack([preds[n].get(c, np.full((WIN, 6), np.nan)) for c in mv]) for n in keep]))
     print(open(out / "wrist_results.md").read())
 
 
