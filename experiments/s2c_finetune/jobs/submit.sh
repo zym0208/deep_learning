@@ -61,7 +61,9 @@ TEST) # runs after the C jobs (DEPS="id:id:..."; afterany so one failed run does
   D=""; [ -n "$DEPS" ] && D="--dependency=afterany:$DEPS"
   R=$OUT/runs/posi_head
   # guard: if a fine-tuning run is still going (resume.pt, no DONE), requeue TEST in 30 min instead
-  GUARD="for r in $OUT/runs/C*/; do if [ -f \$r/resume.pt ] && [ ! -f \$r/DONE ]; then echo waiting for \$r; sbatch -M wice -p $PART -t 02:00:00 -J s2cTEST -o $OUT/logs/%x_%j.log --begin=now+30minutes --export=ALL $FT_DIR/jobs/job.slurm; exit 0; fi; done"
+  # guard: if a fine-tuning run is still going (resume.pt, no DONE), requeue TEST in 30 min instead;
+  # at most 8 waits (4 h), then test whatever has finished
+  GUARD="W=\$(cat $OUT/test_waits 2>/dev/null || echo 0); for r in $OUT/runs/C*/; do if [ -f \$r/resume.pt ] && [ ! -f \$r/DONE ] && [ \$W -lt 8 ]; then echo \$((W+1)) > $OUT/test_waits; echo waiting for \$r, wait \$((W+1)) of 8; sbatch -M wice -p $PART -t 02:00:00 -J s2cTEST -o $OUT/logs/%x_%j.log --begin=now+30minutes --export=ALL $FT_DIR/jobs/job.slurm; exit 0; fi; done"
   CMD="$GUARD; python select_best.py $OUT/runs | tee $OUT/selection.md && SEL=\$(python select_best.py $OUT/runs --print_ckpt) && echo selected \$SEL && $PRED --pretrained_dir $PRE --unet_ckpt \$SEL --mask on --out $OUT/preds/ft_best"
   CMD="$CMD && if [ -f $R/posi_ft.pt ]; then M=\$(python -c \"import torch;print(torch.load('$R/posi_ft.pt',map_location='cpu',weights_only=False)['mask'])\"); $PRED --pretrained_dir $PRE --unet_ckpt \$SEL --posi_dir $R --mask on --posi_mask \$M --out $OUT/preds/ft_best_posift; fi"
   CMD="$CMD; bash $FT_DIR/jobs/report.sh"
