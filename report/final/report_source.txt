@@ -1,0 +1,247 @@
+// Final report source. Build with: python report/final/build_report.py
+// Every number below is copied from a results file named in report/final/NUMBERS.md.
+// {{PENDING ...}} marks a result that had not arrived when this version was built.
+
+%title Playing by Ear: What Audio-Driven Diffusion Models Recover of Two-Handed Piano Motion
+
+%authors Parnia Motamedi     ·     Yumin Zhang | Faculty of Engineering Technology, KU Leuven, Group T Leuven Campus | Deep Learning 2026–2027     ·     Coach Juha Carlon
+
+%abstract We study the generation of two-handed piano motion (MANO wrist trajectories and joint rotations) from an eight-second audio recording. We adapt a released dual-stream diffusion model (S2C) and train a two-stage diffusion model (Model 2) from scratch on a leakage-audited, video-disjoint split of PianoMotion10M, and evaluate every system with one shared protocol: paired clip-bootstrap intervals, several training seeds, and reference systems that do not use the audio at all. The protocol changes how the results read. A motionless hand at each clip's true mean pose beats every generative model on frame-wise rotation error (7.6° vs. 11.0° for S2C) and nearly matches it on key hits (52.1% vs. 54.1%), so we add movement-amplitude ratios and a timing lift, the hit rate at a note's onset minus that one second away. On this measure the video reaches +24.8 percentage points, S2C +8.5 and all Model 2 variants at most +1.5. We trace Model 2's deficit to its first stage, whose wrist covers only 31% (right) and 17% (left) of the video's range, and test five candidate causes in 18 configurations with three seeds {{PENDING: stage-1 outcome}}. Cross-hand attention gives no detectable gain over a matched self-attention control; its cost lies entirely in global wrist orientation, and a test on the reference data rules out the mirrored-coordinate explanation we proposed earlier. Both code bases apply an attention mask at test time that training never used. Fine-tuning S2C {{PENDING: fine-tuning outcome}}. A higher-order solver {{PENDING: sampling outcome}}.
+
+%keywords hand motion generation, diffusion models, piano, cross-attention, evaluation methodology
+
+# Introduction
+
+A pianist can play middle C with either hand and with any finger, and a recording alone rarely identifies which. Generating hand motion from audio is therefore a one-to-many problem: many motions are consistent with the same sound, and a good model should produce one of them rather than their average. For a visual teaching aid, two properties matter: the motion should look like piano playing, and the fingertips should be at the sounding keys when the notes begin.
+
+Our input is an eight-second, 16 kHz mono recording; our output is 240 frames at 30 Hz, each holding a 3-D wrist position and 16 axis-angle joint rotations per hand in the MANO parameterisation [@mano]. MIDI is used only for evaluation; the generators hear audio alone. We work with two diffusion models. *Model 1* is S2C [@s2c], a released dual-stream model with one denoising network per hand, which we evaluate as released and after fine-tuning. *Model 2* is the two-stage PianoMotion10M baseline [@pm10m], trained from scratch on our data, which we use as a controlled test bed for architectural changes.
+
+Our December report left several problems open: Model 2's wrists barely moved; cross-hand attention (HCAA) raised joint-position error without a clear benefit and the explanation we offered was untested; fine-tuning made S2C slightly worse; every model was trained once and selected on a noisy validation loss; and sampling took 1,000 network evaluations. This report re-examines each problem with a controlled experiment and states the evidence for and against each explanation. Our contributions are:
+
+**(1) An evaluation protocol that separates motion from placement.** We show that frame-wise errors favour motionless output and that key hits mostly measure where the hand is, and we add reference systems, amplitude ratios and a timing lift that expose both effects (Sections V and VI-A).
+
+**(2) A diagnosis of the static wrist** in Model 2's first stage, with an ablation of five candidate causes over 18 configurations and three seeds (Section VI-B).
+
+**(3) A controlled study of cross-hand attention** with matched parameter counts, a gated variant, S2C's published differential attention and several seeds, and an analysis that locates the effect in the wrist's global orientation (Section VI-C).
+
+**(4) Two implementation findings that affect earlier numbers:** a train/test mismatch in the attention mask of both code bases (Section VI-D) and the causes of the failed S2C fine-tuning (Section VI-E).
+
+**(5) A sampling study** that relates few-step solvers to the motion amplitude they preserve (Section VI-F).
+
+# Related work
+
+**Audio-driven motion.** Mapping music or speech to body motion is an established problem, from early recurrent models of pianists' and violinists' upper bodies [@shlizerman2018] to diffusion models for dance [@edge] and general human motion [@mdm]. The gesture-generation literature introduced the Fréchet Gesture Distance (FGD) to compare distributions of motion rather than individual frames [@yoon2020], because a single audio clip admits many valid motions.
+
+**Piano hand motion.** PianoMotion10M [@pm10m] provides 116 hours of piano video with MANO hand poses estimated from an overhead camera, and a two-stage baseline: a position predictor maps HuBERT audio features [@hubert] to the two wrist trajectories, and a diffusion U-Net generates joint rotations conditioned on the audio and on those trajectories. S2C [@s2c] separates the hands into two diffusion streams, each with its own wrist predictor and denoiser, and couples them with hand-coordinated asymmetric attention (HCAA), a differential attention in the sense of [@difftrans]. FürElise [@furelise] captures piano motion with optical motion capture and synthesises physically simulated hands from MIDI; Tipiano [@tipiano] builds hands from fingertip priors with fingering annotations and reports a key-press F1 of only 0.121 for S2C on FürElise data; PianoFlow [@pianoflow], a recent preprint, uses MIDI as a training-only signal for audio-driven streaming generation. Robot piano playing [@robopianist; @pianomime] optimises key presses directly and is complementary to the perceptual goal here. Automatic transcription [@kong2021] identifies which key sounds but not which finger presses it.
+
+**Diffusion sampling.** We use denoising diffusion [@ddpm] with the velocity target of [@salimans2022] and a cosine-type noise schedule [@nichol2021]. Deterministic samplers such as DDIM [@ddim] and higher-order solvers such as DPM-Solver++ [@dpmpp] reduce the number of network evaluations; Lin *et al.* [@lin2024] show that the choice of time steps at the start of sampling matters as much as their number.
+
+**Evaluation pitfalls.** Martinez *et al.* [@martinez2017] showed that a constant-pose baseline outperformed published recurrent models on short-term human-motion prediction under frame-wise error, a finding we reproduce here for piano motion. Bouthillier *et al.* [@bouthillier2021] show that seed and data-order variance can exceed the differences reported between methods, which motivates our multi-seed protocol.
+
+# Data
+
+**Source and split.** We use the 8,399 30-second clips from 983 videos that PianoMotion10M designates as its official test split, re-split by video into 707 training, 79 validation and 197 test videos (5,909, 824 and 1,666 clips), so that no recording contributes to two sides of the split. A data audit confirmed that all 983 videos appear in the official test list and none in the official training or validation lists, so the released S2C and PianoMotion10M checkpoints have never been trained on any of our clips. The data are not uploader-disjoint, however: all nine pianists (uploaders) in our test set also appear in the official training split, so the released models have seen these players' style and instruments. We report this as a limitation rather than correct it, because PianoMotion10M has only 14 uploaders.
+
+**Reference motion.** The reference poses are not motion capture. PianoMotion10M estimates them per frame from monocular overhead video with a hand-mesh regressor, then removes outliers, interpolates gaps shorter than one second and smooths the result [@pm10m]. Frames where a hand was not detected carry a placeholder; we keep the per-hand validity mask and score only detected frames. The left hand is stored as a mirrored right hand.
+
+**Test clips.** Each test video contributes the first eight seconds of one clip (240 frames), giving 197 clips. Motion metrics use the 196 clips with a tracked right hand (45,547 valid frames) and 192 with a tracked left hand. MIDI files aligned to the clips are used only for the key-hit metrics.
+
+# Models
+
+## Diffusion formulation
+
+Both models generate the 2×48 MANO rotation parameters (16 joints × 3 axis-angle values per hand) by denoising diffusion with T = 1,000 steps. With clean motion x_{0}, Gaussian noise ε and noise-schedule coefficients α_{t}, σ_{t}, the network sees x_{t} and predicts the velocity target [@salimans2022]:
+
+@eq x_{t} = α_{t}x_{0} + σ_{t}ε,     v_{t} = α_{t}ε − σ_{t}x_{0}, | (1)
+
+@eq L = E ‖v̂_{θ}(x_{t}, t, c) − v_{t}‖², | (2)
+
+where c holds the audio features and the wrist trajectories from the first stage. Sampling starts from Gaussian noise and applies the learned reverse process.
+
+## Model 2: two-stage generator trained from scratch
+
+**Stage 1 (wrist).** HuBERT-base features (768 channels per frame, frozen and cached) are mapped to the six wrist coordinates by a Transformer encoder-decoder [@vaswani2017] (4+4 layers, 512 channels). Positions are normalised by (1.5, 1.5, 25) in x, y and depth. The official loss is
+
+@eq L_{1} = Σ_{t} m_{t}‖p̂_{t} − p_{t}‖_{1} + w_{v} Σ_{t} ‖Δp̂_{t} − Δp_{t}‖_{1} | (3)
+
+with validity mask m_{t} and first differences Δp_{t} = p_{t} − p_{t−1}. In December we compared four decoders on this stage (Table I) and kept the four-layer Transformer. **Stage 2 (pose).** A 1-D U-Net [@unet] with widths 256–2048 takes the noisy rotations, the audio features and the stage-1 wrist trajectories, and predicts v_{t}. Stage 1 is frozen during stage 2. We train stage 2 for 20,000 updates with batch size 8 and learning rate 5×10^{−5} with AdamW [@adamw].
+
+@table tab:decoder | Stage-1 decoder study (December; right wrist, 196 test clips)
+| Decoder | Params. | Val. loss | XY error (cm) |
+| Frame-wise MLP | 0.99 M | 0.0309 | 6.22 |
+| Transformer, 2 layers | 12.03 M | 0.0287 | 5.20 |
+| Transformer, 4 layers | 23.59 M | 0.0284 | 4.95 |
+| Bi-GRU [@gru], 2 layers | 2.83 M | 0.0279 | 5.26 |
+@note Validation loss is the training objective (3) over both wrists; the test column is right-wrist position error only. The ranking by test error and by validation loss differ for the Bi-GRU.
+@end
+
+## Two-stream variants of Model 2
+
+The baseline U-Net processes both hands' 96 rotation channels jointly. Our two-stream variants run each hand as a separate stream through *one shared* U-Net with 48 rotation channels, the hand's own 3-D wrist guide and a learned right/left embedding added to the time embedding. Only the fusion block at the bottleneck differs (Table II), so the variants form a controlled ablation. With h_{r}, h_{l} the bottleneck features of the two hands and MHA multi-head attention:
+
+**Self (control):** h_{r} ← MLP(LN(MHA(h_{r}, h_{r}, h_{r}) + h_{r})); no path between the hands.
+
+**Cross (our December HCAA, following S2C's cross-attention fusion):** the same block with keys and values from the other hand, h_{r} ← MLP(LN(MHA(h_{r}, h_{l}, h_{l}) + h_{r})). Compared with Self, a hand loses one own-hand attention step at the bottleneck.
+
+**Gated (proposed):** the Self block, followed by a residual cross-attention with a per-channel gate g initialised at zero, as in Flamingo [@flamingo]:
+
+@eq h_{r} ← h_{r} + tanh(g) ⊙ MHA(LN(h_{r}), LN(h_{l}), LN(h_{l})) | (4)
+
+At initialisation the network equals the control, and the other hand's features enter only as far as training opens the gate, so Gated − Self isolates the value of adding exchange.
+
+**S2C differential attention:** S2C's published fusion with per-hand projections,
+
+@eq A_{r} = softmax(Q_{r}K_{r}^{⊤}/√d)V_{r} − λ_{r} softmax(Q_{l}K_{l}^{⊤}/√d)V_{l} | (5)
+
+with a learned scalar λ_{r}, causal mask and sub-layer normalisation, copied from the released code and checked numerically against it.
+
+@table tab:variants | Model 2 variants (same stage 1, data and schedule)
+| Variant | Streams | Fusion at bottleneck | Params. |
+| Baseline | 1 (96 ch.) | none | 273.6 M |
+| Self | 2, shared | own hand | 307.2 M |
+| Cross (HCAA) | 2, shared | other hand | 307.2 M |
+| Gated | 2, shared | own + gated other | 324.0 M |
+| S2C-diff | 2, shared | differential, eq. (5) | 365.9 M |
+@end
+
+## Model 1: S2C and its fine-tuning
+
+S2C [@s2c] has, for each hand, a wrist predictor (HuBERT with a Transformer decoder) and a 384 M-parameter denoising U-Net, coupled by HCAA. The released checkpoints were trained on the official PianoMotion10M training split. Our December fine-tuning ("ft_real") updated both denoisers on our training split for 3,000 steps with Adam at learning rate 10^{−5} and batch size 2, kept the wrist predictors frozen, and selected the step-1,000 checkpoint by a validation loss computed on four random batches. The configurations tested in this report are described with their results in Section VI-E.
+
+# Evaluation protocol
+
+**Pose accuracy.** For rotations R, Q the geodesic error is arccos((tr(R^{⊤}Q) − 1)/2), averaged over all 16 joints (*Rotation*), over the 15 finger joints (*Finger*) or for the root alone (*Global*, the wrist's orientation). Root-relative MPJPE subtracts each wrist position and measures the mean 3-D joint distance after MANO forward kinematics; it therefore keeps the effect of wrist orientation. *Wrist XY* is the Euclidean wrist-position error in the image plane. All motion metrics are frame-weighted over detected frames. FGD [@yoon2020] is computed per clip as in [@pm10m] and, separately, pooled over all clips.
+
+**Movement amplitude.** For each clip we compute the within-clip standard deviation (SD) of the wrist position, the mean wrist speed, the mean finger angular speed and the jerk, and report each as a ratio to the video (1 = as much movement as the performer).
+
+**Key hits.** For each clip we fit a keyboard axis in the image plane to the reference fingertips at MIDI onsets and keep the 147 clips whose fit has a root-mean-square residual below one white-key width. A note is *hit* if a fingertip of either hand lies within half a white key of the note's key along this axis at the onset frame. The score is a geometric proxy: it cannot verify contact or force.
+
+**Timing lift.** A hand that hovers over the right region of the keyboard hits many notes without any timing. We therefore define, for a hit rate H(τ) of the same notes evaluated τ seconds after their onsets,
+
+@eq Λ_{Δ} = H(0) − ½[H(−Δ) + H(+Δ)] | (6)
+
+with Δ = 1 s (and 0.5 s as a check), using only onsets for which both shifted frames lie inside the clip. Λ is zero for a motionless hand by construction and measures how much more often the fingertips are at a key *when* it sounds than shortly before or after.
+
+**Reference systems.** We score three systems that use no audio: *Static (oracle mean)*, each clip's true mean pose held for all frames, which is the best any motionless hand can do; each model's own *time-averaged* output; and the *video shifted by 2 s*, real piano motion of the same clip that is unrelated to the current notes.
+
+**Statistics.** Each interval is a 95% percentile interval from 10,000 bootstrap resamples of test clips [@efron1993], paired across systems so that differences are computed on the same clips. Where a configuration has several training runs, per-clip values are averaged over runs before resampling, and we also report the mean ± SD over runs. All seeded Model 2 runs are scored at the same pre-registered step (the final iteration, 19,999) rather than at the best validation step, and the primary endpoints for the attention study (global and finger rotation error, both hands) were fixed before any seeded result was seen. Model selection never uses the test split.
+
+# Results
+
+## Problem 1: frame-wise metrics reward motionless output
+
+Table III reproduces the December numbers exactly for every motion metric under the shared evaluation (key hits move by at most 0.1 percentage points because all systems are now scored on the same onsets) and adds the reference systems.
+
+@table* tab:main | Shared evaluation of the December systems, right hand (196 clips for motion, 147 for key hits; 95% intervals)
+| System | Rotation (°) | Finger (°) | Global (°) | Wrist XY (cm) | MPJPE (mm) | FGD | Key hit (%) | Lift Λ_{1s} (pp) |
+| S2C, released | 11.03 [10.53, 11.54] | 10.62 | 17.18 | 4.30 [3.92, 4.72] | 21.3 [19.5, 23.4] | 0.71 | 54.1 [51.9, 56.2] | +8.5 [6.6, 10.5] |
+| S2C, December fine-tune | 11.82 [11.35, 12.30] | 11.41 | 17.92 | 4.30 | 22.3 | 0.76 | 52.5 [50.5, 54.4] | +8.4 [6.6, 10.3] |
+| Model 2 | 16.46 [16.02, 16.92] | 16.09 | 22.04 | 4.88 [4.52, 5.26] | 28.0 | 1.44 | 44.0 [42.1, 45.9] | +1.3 [−0.0, 2.7] |
+| Model 2 + Self | 15.66 [15.26, 16.09] | 15.20 | 22.63 | 4.88 | 28.8 | 1.30 | 44.7 [42.9, 46.6] | +0.7 [−0.8, 2.1] |
+| Model 2 + HCAA | 15.79 [15.39, 16.20] | 15.06 | 26.75 | 4.88 | 31.5 | 1.37 | 44.9 [43.2, 46.7] | +1.5 [0.0, 3.0] |
+| S2C, time-averaged | 10.22 | 9.82 | 16.27 | 4.91 | 20.1 | 1.05 | 48.8 | 0 |
+| Model 2, time-averaged | 14.90 | 14.58 | 19.70 | 5.12 | 25.1 | 1.71 | 45.4 | 0 |
+| Static (oracle mean) | 7.56 [7.31, 7.82] | 7.35 | 10.75 | 3.40 | 13.3 | 0.57 | 52.1 [49.7, 54.5] | 0 |
+| Video shifted 2 s | 11.32 | 11.01 | 16.00 | 5.07 | 19.6 | 0.13 | 47.4 [45.2, 49.4] | −1.9 [−3.5, −0.3] |
+| Video (reference) | 0 | 0 | 0 | 0 | 0 | 0 | 79.2 [77.3, 81.1] | +24.8 [22.6, 27.0] |
+@note December single training runs; the Model 2 rows used the batch-of-one attention mask (Section VI-D). FGD is the per-clip definition of [@pm10m]. pp: percentage points. Intervals for the remaining cells are in the supplementary summary.csv.
+@end
+
+**Frame-wise errors favour the mean.** Every model's own time-averaged output scores *better* on rotation error and MPJPE than the model itself (S2C 10.22° vs. 11.03°; Model 2 14.90° vs. 16.46°), and the motionless oracle at 7.56° beats every generative model. This is expected rather than paradoxical. If the motion X given audio a has conditional mean μ(a) and covariance Σ(a), the expected squared error of a prediction ŷ is ‖ŷ − μ‖² + tr Σ. The conditional mean attains tr Σ, while an ideal generative model that draws an independent sample X′ from the same distribution attains E‖X′ − X‖² = 2 tr Σ, twice as much. A perfect sampler therefore loses to its own mean under any frame-wise squared error, and the gap grows with the genuine ambiguity of the motion. The same reasoning explains why the constant pose of Martinez *et al.* [@martinez2017] was a strong baseline. Frame-wise errors remain useful for comparing systems of the same kind, but they cannot by themselves rank a generator against a regressor or against a less variable generator. Distribution measures do penalise the averaged outputs: S2C's per-clip FGD rises from 0.71 to 1.05 when it is time-averaged, and the pooled FGD from 0.046 to 0.170. Wrist position is the exception: removing S2C's wrist motion worsens the XY error from 4.30 to 4.91 cm, so its wrist predictor carries information about where the hand goes.
+
+**Key hits mostly measure placement.** The motionless oracle hits 52.1% of notes, within the interval of released S2C (54.1%) and above every Model 2 variant (44.0–44.9%). Real piano motion from the wrong moment (video shifted 2 s) still hits 47.4%. The timing lift separates these cases (Fig. 1): the video gains +24.8 pp at the onset, S2C +8.5 pp [6.6, 10.5], the shifted video −1.9 pp, and the Model 2 family between +0.7 and +1.5 pp, with intervals that touch zero. S2C's fingertips therefore move to the sounding key at the right time, about a third as reliably as the performer; Model 2's hardly do. The ordering S2C > Model 2 family is stable for tolerances from 0.25 to 1.5 white keys and windows of ±2 and ±4 frames.
+
+@figure fig:lift | figures/keyhit_lift.png | 3.35 | Key hits at the onset (left) and timing lift Λ_{1s} (right), 147 clips, 95% clip-bootstrap intervals. Grey: systems that use no audio. A motionless hand hits half the notes; only the lift separates timing from placement.
+
+**The 79% "ceiling" is partly fitted.** Because the keyboard is fitted to the reference fingertips, the video's own hit rate is optimistic. Fitting the keyboard on one half of each clip and scoring the other half lowers the video from 79.2% to 66.5%, whereas the generated systems change by at most 4 pp. Shifting the keyboard by ±0.5 key or scaling it by ±5% changes the video by up to 20 pp and the models by at most 3 pp, and can reorder the three December Model 2 variants, whose differences are below 1 pp. We therefore do not rank Model 2 variants by key hit.
+
+**Consequence for the rest of this report.** We read frame-wise errors together with amplitude ratios, FGD and the timing lift, and we treat a model that moves too little as a failure even when its frame-wise error is low.
+
+## Problem 2: Model 2's wrist barely moves
+
+**Evidence.** Model 2's first stage covers only 0.31 [0.27, 0.34] of the video's within-clip wrist SD for the right hand and 0.17 [0.15, 0.19] for the left, against 0.87 and 0.73 for S2C (Fig. 2). Its wrist speed is 0.52 of the video's, so the wrist does move, but it jitters in place rather than travelling along the keyboard. All Model 2 variants share this stage, so every stage-2 comparison is made on a static wrist. A checkpoint mix-up was ruled out in December: the standalone and embedded predictors have identical weights and reproduce the cached tracks to 0.001 mm.
+
+@figure fig:amp | figures/amplitude.png | 3.35 | Movement amplitude as a ratio to the video, right hand (1 = as much movement as the performer; 95% intervals). The Model 2 wrist covers a third of the video's range; its fingers move faster than the video's.
+
+**Candidate causes.** From the training code we identified five causes that could each produce a near-static wrist: (i) *under-training*: the official learning rate of 2×10^{−5} was set for fine-tuning HuBERT jointly with the decoder, whereas our decoder is trained from scratch on frozen features; (ii) an *unmasked velocity loss*: the velocity term in (3) runs over all frames, including undetected ones that hold a constant placeholder, so it demands zero velocity there and a jump of about 25 cm at every loss or re-acquisition of tracking, which no audio can predict (about 11% of hand-frames are undetected); (iii) *regression to the mean*: if the audio does not determine exactly when the hand shifts, the L1- or L2-optimal prediction is a smoothed average of the possible shifts (Section VI-A); (iv) the *test-time attention mask* (Section VI-D); and (v) *missing pitch information*: hand position on the keyboard is mostly a function of which keys sound, and HuBERT is a speech model.
+
+**Experiment.** We re-implemented the stage-1 network layer by layer with the original parameter names, verified that the December checkpoint reproduces the cached December tracks, and trained 18 configurations with three seeds each (10,000 iterations, batch 16, AdamW), each changing one factor: masked velocity loss; learning rate 2×10^{−4} with warm-up and cosine decay; no velocity loss; L2 instead of L1; an amplitude term w_{a}|SD(p̂) − SD(p)| per window, hand and axis (w_{a} = 1, 5); no mask or an always-on ALiBi mask [@alibi] in both training and testing; an 88-bin constant-Q spectrogram [@brown1991] as an additional, deployable pitch input; an 88-key MIDI piano roll as an oracle-transcription upper bound, with and without the audio; and 30,000 iterations. We report the XY error split into a clip-offset part and a motion part, the SD and speed ratios, the within-clip correlation with the video, and three references: the training-set mean, each clip's true mean position (the best static wrist), and a pitch-centroid predictor that places the wrist from the highest (right) or lowest (left) sounding MIDI key. Two configurations without pitch input are then selected on validation only, one by lowest error and one by best amplitude within 15% of that error, and stage 2 is retrained on each.
+
+@pending Table: 18 stage-1 configurations × 3 seeds (XY error, offset/motion split, SD ratio right/left, speed ratio, correlation), with the three references. Source: /mnt/project-files/wrist/REPORT_NOTES.md §7.
+
+@pending Stage-2 retrained on the two validation-selected stage-1 models: full shared-evaluation rows (rotation, MPJPE, FGD, amplitude ratios, key hit, timing lift), plus the two isolation rows (December poses with the new wrist; oracle video wrist).
+
+{{PENDING: interpretation of which causes are supported, after the stage-1 table arrives.}}
+
+## Problem 3: cross-hand attention does not help, and why
+
+**December result, re-analysed.** Under the shared evaluation, HCAA − Self is +0.12° [−0.05, 0.30] in rotation error, −0.14° [−0.30, 0.02] in finger rotation, +0.2 pp [−1.2, 1.6] in key hit and +0.9 pp [−0.8, 2.6] in timing lift: no detectable benefit from exchanging features between the hands. It is, however, worse in global wrist orientation by +4.12° [3.01, 5.36] (right) and +3.49° [2.64, 4.45] (left), and therefore in MPJPE (+2.7 mm [1.7, 3.8]), because MPJPE rotates every joint about the wrist. The finger joints are equal or better (Table IV). The two-stream design itself, not the exchange, is what improves the fingers over the single-stream baseline: Self − Model 2 is −0.89° [−1.24, −0.55] (right) and −0.44° [−0.65, −0.21] (left) in finger rotation.
+
+@table tab:orient | Wrist-orientation diagnostics, December runs (197 clips, frame-weighted)
+| Hand | Model | Global (°) | Finger (°) | Δ orient./frame (°) | R–L gap (°) | Copy β |
+| Right | Model 2 | 22.04 | 16.09 | 2.96 | 22.07 | 0.36 |
+| Right | Self | 22.63 | 15.20 | 3.30 | 21.74 | 0.36 |
+| Right | HCAA | 26.75 | 15.06 | 2.68 | 28.13 | 0.36 |
+| Left | Model 2 | 24.88 | 14.97 | 3.60 | 22.07 | 0.47 |
+| Left | Self | 23.82 | 14.53 | 3.41 | 21.74 | 0.44 |
+| Left | HCAA | 27.31 | 14.88 | 3.09 | 28.13 | 0.49 |
+@note Δ orient./frame: mean frame-to-frame change of the predicted global orientation (video: 2.64° right, 3.20° left). R–L gap: angle between the two hands' predicted global orientations in the same frame (video: 24.6°). Copy β: least-squares coefficient of a hand's orientation error on the direction toward the other hand's true orientation (0 = no pull, 1 = copies the other hand).
+@end
+
+**The mirrored-orientation hypothesis is rejected.** In December we suggested that the hands' orientations are mirror images, so that attending to the other hand injects a sign-flipped signal into the wrist channels. The data contradict this. The left hand is stored as a mirrored right hand, so the two hands' parameters are directly comparable: on the reference motion, the mean geodesic angle between right and left global orientation in the same frame is 23.9° as stored, against 169.6° if the left hand is mirrored again. There is no sign mismatch to inject.
+
+**HCAA does not copy the other hand either.** A second explanation is that cross-attention pulls each hand's orientation toward the other's. Two observations argue against it. HCAA's predicted right–left orientation gap (28.1°) is *larger* than the video's (24.6°) and Self's (21.7°), not smaller. And the copy coefficient β is the same for all three models (right 0.36, 0.36, 0.36; left 0.47, 0.44, 0.49); HCAA − Self is −0.01 [−0.03, 0.02] (right) and −0.05 [−0.08, −0.03] (left). The β > 0 common to all models is regression toward the average hand pose, not exchange. HCAA instead adds a hand-specific, temporally smooth offset to the wrist orientation: its orientation changes least from frame to frame (2.68°, closest to the video's 2.64°), yet it is furthest from the truth. A plausible mechanism is architectural: in the Cross block a hand's bottleneck attends only to the other hand, so it loses one own-hand temporal attention step at the resolution where low-frequency signals such as the global orientation are carried. The Gated variant, which keeps the own-hand step and adds exchange on top, tests this.
+
+**Seeded comparison.** The December contrast rests on one run per model, selected at different steps (Self at 8,000, HCAA at 14,000). We therefore retrained Baseline, Self, Cross and Gated with three seeds and S2C-diff with two, all scored at step 19,999 without the test-time mask.
+
+@pending Table: seeded fusion study, mean ± SD over seeds and pooled paired contrasts with 95% intervals (Gated − Self, Cross − Self, S2C-diff − Self, Self − Baseline) on global and finger rotation (both hands), MPJPE, FGD, timing lift, key hit. Source: /mnt/project-files/hcaa/HCAA_methods_and_findings.md §6.
+
+{{PENDING: conclusion on whether any fusion beats Self, and whether Gated avoids the orientation cost.}}
+
+## Problem 4: an attention mask used only at test time
+
+Both code bases build the condition Transformer's attention mask, a causal ALiBi bias [@alibi], only when the batch holds a single sample. Training uses batches of 8 or 16, so it never sees the mask; test-time prediction runs one clip at a time, so it always does. This affects S2C's wrist predictor and denoisers and Model 2's stage 1 and stage 2. All December Model 2, Self and HCAA predictions, and all released-S2C predictions, were produced with the mask. A unit test confirms that the mask changes the output and that duplicating the batch (our --no_singleton_mask option) reproduces the batch-of-two output exactly; batched prediction with the mask on reproduces the upstream batch-of-one output to 10^{−5}. In December we observed that removing the mask from the Model 2 stage-1 predictor reduced the right-wrist Y variability further, from 1.16 to 0.86 mm, so the mask is not the cause of the static wrist.
+
+@pending Paired effect of the mask (mask on − mask off) on the released S2C (A, H4) and on one seeded Model 2 run: rotation, MPJPE, wrist XY, key hit, timing lift, with 95% intervals.
+
+## Problem 5: why fine-tuning made S2C worse
+
+**December result.** The fine-tuned S2C was worse than the released model in rotation (+0.79° [0.49, 1.09]) and key hit (−1.6 pp [−3.3, −0.1]); the wrist error was identical (4.30 cm) because the wrist predictors were frozen. Its timing lift was unchanged (+8.4 vs. +8.5 pp).
+
+**Hypotheses and experiments.** We tested six explanations, each with its own experiment and with model selection on the 79 validation clips only. (H1) The gap is sampling noise, since each December test number was one random draw: released and fine-tuned models with three sampling seeds and identical per-clip noise. (H2) The checkpoint choice was noise: the December validation used four batches of two random windows with random diffusion noise and never evaluated step 0; we repeated the December recipe with a full deterministic validation every 250 steps and re-ran the December validation twice on the same weights. (H3) The recipe over-fitted: two 384 M-parameter U-Nets trained on about 700 videos with batch size 2 at twice the pre-training learning rate; we trained with batch size 16 at the pre-training rate of 5×10^{−6} with warm-up, cosine decay and an exponential moving average of the weights [@karras2022], added an L2-SP penalty toward the released weights [@l2sp], fine-tuned only the 75 M-parameter audio-condition encoder, and used deterministic conditions. (H4) The test-time mask of Section VI-D. (H5) The released wrist predictor was trained on only two uploaders (its configuration lists two uploader identifiers), so it may gain most from our 707 training videos; we fine-tuned it with HuBERT frozen. (H6) Leakage: the data audit of Section III.
+
+@pending Table: one row per hypothesis H1–H6 with the measured quantity, its 95% interval or seed SD, and the verdict; validation curves from step 0; the single configuration chosen on validation and its test result. Source: /mnt/project-files/s2c_finetune/REPORT_NOTES.md.
+
+**H6 (leakage) is excluded:** none of our videos is in the official training or validation splits (Section III).
+
+## Problem 6: sampling takes 1,000 network evaluations
+
+**Analytic check.** For Gaussian toy data the optimal denoiser is known in closed form, so the error of a sampler can be separated from the error of the network. With this exact denoiser and our noise schedule, every first-order sampler on the official ten-step time grid keeps only about half of the data's standard deviation (0.49), and 0.75 with 25 steps, whereas DPM-Solver++(2M) [@dpmpp] on a grid uniform in log signal-to-noise ratio keeps 0.98 at 15 steps and is exact from 25 (Fig. 3). Few-step samplers on the official grid therefore *shrink* motion amplitude even with a perfect network, consistent with [@lin2024], which is exactly the failure that Section VI-A shows frame-wise metrics would reward.
+
+@figure fig:toy | figures/toy_sd.png | 3.35 | Standard deviation kept by each sampler with the exact denoiser of Gaussian toy data, as a fraction of the data's. The official ten-step grid halves the variation regardless of the solver's order.
+
+@pending Table: real models (released S2C, seeded Model 2 variant) with DDPM, DDIM and DPM-Solver++(2M) at 5–50 steps on official, uniform and log-SNR grids: median seconds per 8-s clip on an H100, rotation, MPJPE, FGD, finger speed ÷ video, key hit and timing lift with 95% intervals, against the 1,000-step reference.
+
+# Interactive player
+
+We built a Unity player that decodes MANO meshes from the predicted parameters, synchronises them to the audio sample clock and colours each key by the nearest fingertip at its onset (Fig. 4). It shows the reference, released S2C and our model on the same fitted keyboard for 14 test clips, and accepts a new recording, which it transcribes [@kong2021] to place the keyboard. On a laptop RTX 3060 the 1,000-step pipeline took 148 s for one eight-second window, including transcription and mesh construction. Because the live mode fits the keyboard to the predicted hands, its on-screen score is not an independent accuracy measure, and all numbers in this report come from the original pose arrays, not from the rendered meshes.
+
+@figure fig:unity | figures/unity_player.png | 3.35 | The Unity player (December HCAA model). Keys turn orange or blue when a right- or left-hand fingertip is within half a key at the onset and red when no fingertip is; the counter is the clip's key-hit rate.
+
+# Discussion
+
+**What the audio determines.** The evaluation suggests a division of labour. Which region of the keyboard the hands occupy is largely recoverable from the audio (S2C's wrist error worsens when its wrist motion is removed, and the static oracle at the true mean pose is strong), whereas the exact timing of individual fingertip arrivals is recovered only partly by S2C and hardly by Model 2. Finger rotations are the least determined: the best frame-wise finger error belongs to motionless hands. {{PENDING: whether pitch input (CQT or MIDI) in stage 1 closes part of the wrist gap.}}
+
+**Why S2C remains ahead.** S2C differs from Model 2 in more than its fusion: it was pre-trained on the 7,519-clip official training split, uses the larger HuBERT and a separate denoiser per hand, and its wrist predictor moves much more. The seeded fusion study (Section VI-C) holds everything but the fusion fixed and finds {{PENDING}}, so we attribute S2C's lead mainly to pre-training scale and its wrist predictor rather than to HCAA.
+
+**Threats to validity.** (i) The reference motion is a monocular estimate, smoothed by the dataset pipeline; errors of a few degrees are within its likely noise, and the left hand is tracked less often. (ii) Key hits depend on a keyboard fitted to the reference, which favours the reference (Section VI-A); differences under about 1 pp between generated systems are not robust to the calibration. (iii) Our split is video-disjoint but not pianist-disjoint, and our 197 test clips are the first eight seconds of one clip per video. (iv) Bootstrap intervals over clips capture test-set variability only; seed variability is reported separately where several runs exist, and for configurations with a single run it remains unknown. (v) Compute limited every Model 2 configuration to 20,000 stage-2 updates, a fifth of the official schedule.
+
+# Conclusion
+
+{{PENDING: final conclusion paragraph, written once the stage-1, fusion, fine-tuning and sampling results are in.}} Methodologically, the main lesson is that frame-wise errors and plain key hits can be won by a hand that does not move; a timing lift and amplitude ratios are needed to tell a moving, timed performance from a well-placed but static one.
+
+**Contributions.** Parnia Motamedi prepared the data split and the HuBERT feature cache, trained the Model 2 baseline, ran the stage-1 decoder study and built the first evaluation pipeline. Yumin Zhang adapted and fine-tuned S2C, designed the cross-hand attention variants and the self-attention control, built the Unity player, and led the wrist and orientation analyses. Both authors designed the shared evaluation and wrote the report.
+
+**Reproducibility.** Code is on the project repository (branches listed in the supplement); data, MANO-derived files and model weights are not redistributed under their licences.
+
+@refs

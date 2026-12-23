@@ -1,0 +1,15 @@
+# Where each number in the report comes from
+
+| Report location | Source |
+|---|---|
+| Table III, Section VI-A (all accuracy, FGD, key hit, timing lift, sensitivity, cross-fit) | `/mnt/project-files/eval_speed/results_v1/tables.md`, `summary.csv`, `FINDINGS.md` (wICE jobs 63336078, 63336212; `experiments/unified_eval` @ dca79cb, branch yumin/project-thread-qq65zm) |
+| Fig. 1, Fig. 2 | `results_v1/keyhit_lift.png`, `results_v1/amplitude.png` |
+| Section VI-B amplitude ratios (0.31/0.17, 0.87/0.73, speed 0.52) | `results_v1/tables.md`, movement amplitude tables |
+| Section VI-B candidate causes, configurations | `/mnt/project-files/wrist/REPORT_NOTES.md` (branch yumin/project-thread-foubtd) |
+| Table IV, mirror test (23.9° vs 169.6°), copy β, HCAA − Self contrasts | `/mnt/project-files/hcaa/HCAA_methods_and_findings.md` §4, §6.1 (branch yumin/project-thread-djrlag) |
+| Table II parameter counts | `model2/README.md`, branch yumin/project-thread-djrlag |
+| Section VI-E December S2C contrasts, H1–H6 design | `results_v1/FINDINGS.md` §4; `experiments/s2c_finetune/README.md` (branch yumin/project-thread-s0mx1o) |
+| Fig. 3, toy sampler numbers | `/mnt/project-files/eval_speed/toy/toy_sd.csv`, `toy_sd.png` |
+| Table I (decoder study), 1.16 → 0.86 mm mask observation, Unity 148 s | December report, branch claude/final-report-demo (`report/Playing_by_Ear_Report.pdf`) |
+| Data split sizes, audit | Coordinator's data audit (23 Dec); PianoMotion10M paper (8,399 test clips, 14 uploaders) |
+| References | checked online 24 Dec; `/mnt/project-files/report_review/verified_references.md` |
