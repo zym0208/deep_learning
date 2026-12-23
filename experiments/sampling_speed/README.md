@@ -9,5 +9,6 @@ show quality against steps and time.
 - `run_fast.py`: runs `cache_predictions_m2.py` (through `model2/run_variant.py`) or S2C's `cache_predictions.py` with a chosen sampler, the same initial noise per clip for every sampler, and CUDA-synchronised timing per clip (`timing.json`).
 - `grid_hcaa.txt`, `speed_hcaa.slurm`: Model 2 + HCAA, December checkpoint (iter 14000), train-consistent inference (`--no_singleton_mask`): two 1000-step references (sampling seeds 0 and 1) and the few-step grid.
 - `grid_s2c.txt`, `speed_s2c.slurm`: S2C pretrained; its 1000-step reference is the existing `cache_8020`.
+- `bench_local.py`: denoising time per sampler on a local GPU (the RTX 3060 laptop of the demo); random weights unless `--ckpt`, stage 1 not included.
 - `make_registry.py`: adds the finished runs (with steps and seconds per clip) to a copy of the evaluation registry; then `REG=models_speed.json sbatch eval.slurm` in `../unified_eval`.
 - Toy check (`tests/test_sampling_speed.py`): with the exact denoiser of a Gaussian toy problem, every solver on the official 10-step grid returns samples with about half the data's standard deviation; DPM-Solver++(2M) with log-SNR spacing is exact from ~15 steps. Pose data normalised by π have a similarly small spread, so too few steps should show up as reduced finger speed in the evaluation.
