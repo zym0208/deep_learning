@@ -3,6 +3,7 @@
 #   sbatch eval.slurm                                   # all models + baselines
 #   ONLY="My new model" sbatch eval.slurm               # just (re)score one entry, then rebuild tables
 #   REG=/path/other_registry.json sbatch eval.slurm
+#   FINAL=1 OUT=$VSC_SCRATCH/ueval/final sbatch --dependency=afterany:<jobs> eval.slurm   # everything, incl. sampling runs
 # Needs: numpy, mido (pip --user), the private fingertip file tips.npz (prepare_tips.py; MANO-derived,
 # never copy it to shared or public places).
 #SBATCH -M wice
@@ -11,7 +12,7 @@
 #SBATCH -N 1
 #SBATCH -n 1
 #SBATCH -c 16
-#SBATCH -t 01:00:00
+#SBATCH -t 02:00:00
 #SBATCH -J ueval
 #SBATCH -o ueval_%j.log
 set -eo pipefail
@@ -24,6 +25,14 @@ export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 test -f "$KIN" || { echo "no tips.npz at $KIN (set KIN=...)"; exit 1; }
 cd "$HERE"
+# models added after submission: drop {"models": [...]} fragments into $REGD; FINAL=1 also adds the sampling runs
+REGD=${REGD:-$VSC_SCRATCH/ueval/registry.d}
+if [ -d "$REGD" ] || [ -n "$FINAL" ]; then
+  MERGED=$OUT.registry.json
+  mkdir -p "$(dirname "$OUT")"
+  python merge_registry.py --base "$REG" --extra_dir "$REGD" ${FINAL:+--speed_root $VSC_SCRATCH/speed} --out "$MERGED"
+  REG=$MERGED
+fi
 if [ -n "$ONLY" ]; then
   python -u evaluate.py --registry "$REG" --kin "$KIN" --out "$OUT" --only "$ONLY"
 else
