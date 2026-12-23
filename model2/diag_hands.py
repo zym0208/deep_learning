@@ -8,6 +8,11 @@ global orientation directly, for both hands, plus three checks of how the hands 
   glob_deg     geodesic error of the global (wrist) orientation, degrees
   fingers_deg  mean geodesic error over the 15 finger joints (= eval_metrics rot_fingers_deg)
   rot_all_deg  mean over all 16 joints (= eval_metrics rot_all_deg)
+  off_deg / resid_deg   wrist-orientation error split into the clip's mean error rotation
+               (a constant offset over the clip, |mean_t e_t| with e_t = log(Rgt^T Rpred) in
+               degrees, in the GT wrist frame) and the remaining frame-to-frame error
+               (mean_t |e_t - mean e|); ex, ey, ez = that mean error vector (a systematic tilt
+               shared by many clips shows up in the frame-weighted mean of ex, ey, ez)
   jit_pred / jit_gt   mean frame-to-frame change of the global orientation (deg/frame)
   gap_pred / gap_gt   angle between the right and the left hand's global orientation in the
                same frame (both hands valid). Pose data store the left hand mirrored into the
@@ -40,7 +45,8 @@ from pathlib import Path
 
 import numpy as np
 
-COLS = ["frames", "glob_deg", "fingers_deg", "rot_all_deg", "jit_pred", "jit_gt",
+COLS = ["frames", "glob_deg", "fingers_deg", "rot_all_deg", "off_deg", "resid_deg", "ex", "ey", "ez",
+        "jit_pred", "jit_gt",
         "both_frames", "gap_pred", "gap_gt", "copy_deg", "own_both_deg", "copy_beta"]
 
 
@@ -96,6 +102,11 @@ def clip_rows(pred, gt):
         ang = geodesic_deg(p[v], g[v])
         r = dict(frames=int(v.sum()), glob_deg=ang[:, 0].mean(), fingers_deg=ang[:, 1:].mean(),
                  rot_all_deg=ang.mean())
+        # split the wrist-orientation error into a clip-level offset and the rest
+        e = np.degrees(log_rot(np.swapaxes(rodrigues(g[v, 0]), -1, -2) @ rodrigues(p[v, 0])))
+        m = e.mean(0)
+        r.update(off_deg=float(np.linalg.norm(m)), resid_deg=float(np.linalg.norm(e - m, axis=1).mean()),
+                 ex=float(m[0]), ey=float(m[1]), ez=float(m[2]))
         # orientation change between consecutive frames that are both valid
         vv = v[1:] & v[:-1]
         r["jit_pred"] = geodesic_deg(p[1:, 0][vv], p[:-1, 0][vv]).mean() if vv.any() else np.nan

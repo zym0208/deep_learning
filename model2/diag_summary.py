@@ -15,7 +15,7 @@ from collections import defaultdict
 
 import numpy as np
 
-METRICS = ["glob_deg", "fingers_deg", "rot_all_deg", "jit_pred", "gap_pred", "copy_deg",
+METRICS = ["glob_deg", "fingers_deg", "rot_all_deg", "off_deg", "resid_deg", "ex", "ey", "ez", "jit_pred", "gap_pred", "copy_deg",
            "copy_minus_own", "copy_beta"]
 GT_METRICS = ["jit_gt", "gap_gt"]
 PAIRWISE = {"gap_pred", "gap_gt", "copy_deg", "copy_minus_own", "copy_beta"}
