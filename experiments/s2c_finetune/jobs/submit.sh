@@ -5,7 +5,8 @@
 #   B       fine-tune the wrist (position) predictor; then its test predictions (chained)
 #   C       U-Net fine-tuning runs C1..C5 with full validation (5 GPU jobs)
 #   C1..C5  one of them
-#   TEST    test predictions for the run chosen on VALIDATION (after C finished; run select_best.py first)
+#   TEST    test predictions for the run chosen on VALIDATION; DEPS=<C job ids joined by :> queues it after them
+#   REPORT  comparison tables from whatever predictions exist (login node, CPU)
 # Env overrides: PART (default gpu_h100), OUT (default $VSC_SCRATCH/s2c_ft2), S2C, PRE, DATA.
 # On gpu_a100_debug (1 h limit) fine-tuning runs save resume.pt after 50 min and requeue themselves.
 set -e
@@ -18,7 +19,7 @@ SH=/scratch/leuven/395/vsc39592/shared_yumin
 CLIPS=$SH/cache_m2_hcaa/splits.json                    # the 197 test clips used by every table
 OUT=${OUT:-$VSC_SCRATCH/s2c_ft2}; mkdir -p $OUT/logs $OUT/preds $OUT/runs
 PART=${PART:-gpu_h100}
-export LOGDIR=$OUT/logs
+export LOGDIR=$OUT/logs OUT
 COMMON="--s2c_dir $S2C --data_root $DATA"
 PRED="python predict.py $COMMON --mode test --clips_json $CLIPS --check_trans_against $SH/cache_8020 --seeds 0 1 2 --bs 66"
 
@@ -54,9 +55,17 @@ C4) # only the audio-condition encoder (75M of 768M parameters)
 C5) # C2 with the position predictor in eval mode while computing conditions
   sub s2cC5 02:30:00 "$FT --out $OUT/runs/C5_posieval --bs 16 --lr 5e-6 --ema 0.999 --posi_eval 1" $OUT/runs/C5_posieval ;;
 C) for c in C1 C2 C3 C4 C5; do bash "$0" $c; done ;;
-TEST)
-  SEL=$(python3 "$FT_DIR/select_best.py" $OUT/runs --print_ckpt)
-  echo "selected on validation: $SEL"
-  sub s2cTEST 01:30:00 "$PRED --pretrained_dir $PRE --unet_ckpt $SEL --mask on --out $OUT/preds/ft_best" ;;
+TEST) # runs after the C jobs (DEPS="id:id:..."; afterany so one failed run does not block it).
+  # Chooses the run on VALIDATION inside the job, predicts the 197 test clips (3 seeds), also with
+  # the fine-tuned wrist predictor when B produced one, then writes the comparison tables.
+  D=""; [ -n "$DEPS" ] && D="--dependency=afterany:$DEPS"
+  R=$OUT/runs/posi_head
+  # guard: if a fine-tuning run is still going (resume.pt, no DONE), requeue TEST in 30 min instead
+  GUARD="for r in $OUT/runs/C*/; do if [ -f \$r/resume.pt ] && [ ! -f \$r/DONE ]; then echo waiting for \$r; sbatch -M wice -p $PART -t 02:00:00 -J s2cTEST -o $OUT/logs/%x_%j.log --begin=now+30minutes --export=ALL $FT_DIR/jobs/job.slurm; exit 0; fi; done"
+  CMD="$GUARD; python select_best.py $OUT/runs | tee $OUT/selection.md && SEL=\$(python select_best.py $OUT/runs --print_ckpt) && echo selected \$SEL && $PRED --pretrained_dir $PRE --unet_ckpt \$SEL --mask on --out $OUT/preds/ft_best"
+  CMD="$CMD && if [ -f $R/posi_ft.pt ]; then M=\$(python -c \"import torch;print(torch.load('$R/posi_ft.pt',map_location='cpu',weights_only=False)['mask'])\"); $PRED --pretrained_dir $PRE --unet_ckpt \$SEL --posi_dir $R --mask on --posi_mask \$M --out $OUT/preds/ft_best_posift; fi"
+  CMD="$CMD; bash $FT_DIR/jobs/report.sh"
+  WALL=02:00:00 RUN= CMD="$CMD" sbatch --parsable -M wice -p $PART -t 02:00:00 -J s2cTEST -o $OUT/logs/%x_%j.log $D --export=ALL "$FT_DIR/jobs/job.slurm" ;;
+REPORT) bash "$FT_DIR/jobs/report.sh" ;;
 *) echo "unknown group $g"; exit 1 ;;
 esac; done
