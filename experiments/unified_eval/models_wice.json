@@ -1,0 +1,19 @@
+{
+ "about": "Shared evaluation registry on wICE. Add a model by appending an entry (see README.md). Paths are the team's wICE paths.",
+ "gt_dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_8020",
+ "splits": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2_hcaa/splits.json",
+ "data_root": "/scratch/leuven/395/vsc39592/pianomotion_8020",
+ "models": [
+  {"name": "S2C pretrained", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_8020"},
+  {"name": "S2C fine-tuned (ft_real)", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_ft_real"},
+  {"name": "Model 2", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2"},
+  {"name": "Model 2 + HCAA", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2_hcaa"},
+  {"name": "Model 2 + Self (control)", "dir": "/scratch/leuven/394/vsc39484/playing_eval.99qYWb/control/predictions"}
+ ],
+ "comparisons": [
+  ["Model 2 + HCAA", "Model 2 + Self (control)"],
+  ["Model 2 + HCAA", "Model 2"],
+  ["S2C fine-tuned (ft_real)", "S2C pretrained"],
+  ["S2C pretrained", "Model 2 + HCAA"]
+ ]
+}

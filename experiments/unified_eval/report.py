@@ -1,0 +1,328 @@
+"""Tables for the report from results/models/*/{motion,keys}.csv (no MANO, no predictions needed).
+
+    python report.py --results results --registry models_wice.json [--out results/report]
+
+Writes tables.md (all tables, with the protocol), summary.csv (every config x hand x metric with
+its 95% clip-bootstrap interval), paired.csv (registry comparisons), keys_curves.csv (tolerance /
+window / calibration / fit-quality sensitivity) and runs.csv (between-training-run spread).
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from ueval.keys import MAIN_TOL, MAIN_WINDOW, PERTURB, TOLS, WINDOWS  # noqa: E402
+from ueval.stats import boot_index, boot_stat, ci, paired, t_interval, wmean  # noqa: E402
+
+REF = "Video reference"
+ACC = [("rot_all_deg", "Rotation (°)"), ("rot_fingers_deg", "Finger rot. (°)"),
+       ("wrist_xy_cm", "Wrist XY (cm)"), ("mpjpe_rr_mm", "MPJPE-RR (mm)"),
+       ("wrist_vel_err_cms", "Wrist vel. err (cm/s)"), ("fgd_paper", "FGD (paper)")]
+AMP = [("wrist_sd_xy_mm_pred", "Wrist SD XY (mm)"), ("wrist_sd_xy_mm_ratio", "÷ video"),
+       ("wrist_speed_cms_pred", "Wrist speed (cm/s)"), ("wrist_speed_cms_ratio", "÷ video"),
+       ("finger_speed_degs_pred", "Finger speed (°/s)"), ("finger_speed_degs_ratio", "÷ video"),
+       ("tip_speed_cms_pred", "Tip speed (cm/s)"), ("jerk_ratio", "Jerk ÷ video")]
+UNWEIGHTED = {"fgd_paper", "fgd_valid", "smooth_paper"}      # the paper averages these per clip
+LOWER_IS_BETTER = {k for k, _ in ACC} | {"fgd_valid", "smooth_paper"}
+
+
+def read_csv(p):
+    if not p.exists():
+        return []
+    with open(p) as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        for k, v in r.items():
+            try:
+                r[k] = float(v)
+            except (TypeError, ValueError):
+                pass
+    return rows
+
+
+def load(results, registry):
+    reg = json.loads(Path(registry).read_text()) if registry else {"models": []}
+    order = [m.get("config", m["name"]) for m in reg["models"]]
+    systems = {}
+    for d in sorted((Path(results) / "models").iterdir()):
+        meta = json.loads((d / "meta.json").read_text())
+        systems[meta["name"]] = dict(meta=meta, motion=read_csv(d / "motion.csv"), keys=read_csv(d / "keys.csv"))
+    configs = defaultdict(list)
+    for name, s in systems.items():
+        configs[s["meta"].get("config", name)].append(name)
+    names = list(dict.fromkeys([c for c in order if c in configs] + sorted(configs)))
+    return reg, systems, configs, names
+
+
+def fmt(v, lo=None, hi=None, d=2):
+    if v is None or not np.isfinite(v):
+        return "–"
+    s = f"{v:.{d}f}"
+    if lo is not None and np.isfinite(lo):
+        s += f" [{lo:.{d}f}, {hi:.{d}f}]"
+    return s
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--results", default="results")
+    ap.add_argument("--registry", default=None)
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--fit_max", type=float, default=1.0, help="keyboard-fit RMS limit (white keys)")
+    a = ap.parse_args()
+    out = Path(a.out or Path(a.results) / "report")
+    out.mkdir(parents=True, exist_ok=True)
+    reg, systems, configs, cnames = load(a.results, a.registry)
+
+    # ------------------------------------------------ common clip sets
+    def clipset(name, hand):
+        return {r["clip"] for r in systems[name]["motion"] if r["hand"] == hand}
+    motion_names = [n for n in systems if systems[n]["motion"]]
+    clips = {h: sorted(set.intersection(*[clipset(n, h) for n in motion_names])) for h in ("right", "left")}
+    ref_keys = systems[REF]["keys"] if REF in systems else []
+    kb_rms = {r["clip"]: r["kb_rms_keys"] for r in ref_keys}
+    key_clips = sorted(c for c, v in kb_rms.items() if v < a.fit_max)
+    notes = []
+    for n in motion_names:
+        miss = len(clipset(n, "right")) - len(clips["right"])
+        if miss:
+            notes.append(f"{n}: {miss} right-hand clips outside the common set")
+
+    idx = {h: boot_index(len(clips[h])) for h in clips}
+    kidx = boot_index(len(key_clips)) if key_clips else None
+
+    def per_clip(config, hand, metric):
+        """(values, weights) over the common clips, averaged over the config's runs/seeds."""
+        vals, w = [], None
+        for name in configs[config]:
+            m = {r["clip"]: r for r in systems[name]["motion"] if r["hand"] == hand}
+            vals.append([m[c].get(metric, np.nan) if c in m else np.nan for c in clips[hand]])
+            w = [m[c]["frames"] if c in m else 0 for c in clips[hand]]
+        v = np.nanmean(np.array(vals, float), 0) if vals else np.full(len(clips[hand]), np.nan)
+        return v, (None if metric in UNWEIGHTED else np.array(w, float))
+
+    def key_clip(config, variant="main", window=MAIN_WINDOW, tol=MAIN_TOL, field="hit", clipl=None):
+        clipl = key_clips if clipl is None else clipl
+        vals = []
+        for name in configs[config] if config in configs else [config]:
+            m = {r["clip"]: r[field] for r in systems[name]["keys"]
+                 if r["variant"] == variant and r["window"] == window and abs(r["tol"] - tol) < 1e-9}
+            vals.append([m.get(c, np.nan) for c in clipl])
+        return np.nanmean(np.array(vals, float), 0)
+
+    def has_keys(config):
+        return any(systems[n]["keys"] for n in configs.get(config, [config]))
+
+    mc0 = next(c for c in cnames if any(systems[n]["motion"] for n in configs[c]))
+    summary, md = [], []
+    md.append("# Unified evaluation\n")
+    md.append(f"Motion: {len(clips['right'])} test clips with a valid right hand "
+              f"({int(sum(per_clip(mc0, 'right', 'frames')[0]))} frames), {len(clips['left'])} with a valid left hand; "
+              f"frame-weighted means (FGD and Smooth: per-clip means, as in the paper). "
+              f"Key hits: {len(key_clips)} clips whose keyboard fit is under {a.fit_max:g} white key; per-clip mean. "
+              f"Brackets: 95% interval from {idx['right'].shape[0]:,} clip-bootstrap resamples. "
+              f"Configs with several training runs or sampling seeds: per-clip values averaged over runs first.\n")
+    for n in notes:
+        md.append(f"> {n}\n")
+
+    # ------------------------------------------------ accuracy tables
+    for hand in ("right", "left"):
+        md.append(f"\n## Accuracy, {hand} hand\n")
+        head = ["Model", "Runs"] + [t for _, t in ACC] + ["Pooled FGD"] + (["Key hit (%)"] if hand == "right" else [])
+        md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
+        for cn in cnames:
+            if not any(systems[n]["motion"] for n in configs[cn]):
+                continue
+            row = [cn, str(len(configs[cn]))]
+            for k, _ in ACC:
+                x, w = per_clip(cn, hand, k)
+                m, lo, hi = ci(x, w, idx[hand])
+                summary.append(dict(config=cn, hand=hand, metric=k, mean=m, lo=lo, hi=hi, n=len(clips[hand]), runs=len(configs[cn])))
+                row.append(fmt(m, lo, hi, 1 if k in ("mpjpe_rr_mm", "wrist_vel_err_cms") else 2))
+            pf = [systems[n]["meta"].get("pooled_fgd") or {} for n in configs[cn]]
+            pfv = np.mean([p.get(hand, np.nan) for p in pf])
+            summary.append(dict(config=cn, hand=hand, metric="pooled_fgd", mean=pfv, lo=np.nan, hi=np.nan, n=len(clips[hand]), runs=len(configs[cn])))
+            row.append(fmt(pfv, d=3))
+            if hand == "right":
+                if has_keys(cn) and kidx is not None:
+                    m, lo, hi = ci(key_clip(cn) * 100, None, kidx)
+                    summary.append(dict(config=cn, hand="both", metric="key_hit_pct", mean=m, lo=lo, hi=hi, n=len(key_clips), runs=len(configs[cn])))
+                    row.append(fmt(m, lo, hi, 1))
+                else:
+                    row.append("–")
+            md.append("| " + " | ".join(row) + " |")
+        if hand == "right" and REF in systems and kidx is not None:
+            m, lo, hi = ci(key_clip(REF) * 100, None, kidx)
+            summary.append(dict(config=REF, hand="both", metric="key_hit_pct", mean=m, lo=lo, hi=hi, n=len(key_clips), runs=1))
+            md.append(f"| {REF} | – | 0 | 0 | 0 | 0 | 0 | 0 | 0 | {fmt(m, lo, hi, 1)} |")
+
+    # ------------------------------------------------ movement amplitude
+    for hand in ("right", "left"):
+        md.append(f"\n## Movement amplitude, {hand} hand (÷ video = model / video; 1 is right)\n")
+        head = ["Model"] + [t for _, t in AMP]
+        md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
+        ref_row = [REF]
+        for k, _ in AMP:
+            if k.endswith("_pred"):
+                x, w = per_clip(mc0, hand, k.replace("_pred", "_gt"))
+                ref_row.append(fmt(*ci(x, w, idx[hand]), d=1))
+                summary.append(dict(config=REF, hand=hand, metric=k.replace("_pred", ""), mean=wmean(x, w), lo=np.nan, hi=np.nan, n=len(clips[hand]), runs=1))
+            else:
+                ref_row.append("1")
+        md.append("| " + " | ".join(ref_row) + " |")
+        for cn in cnames:
+            if not any(systems[n]["motion"] for n in configs[cn]):
+                continue
+            row = [cn]
+            for k, _ in AMP:
+                if k.endswith("_ratio") and k != "jerk_ratio":
+                    # ratio of means (robust to clips where the video barely moves)
+                    base = k[:-6]
+                    xp, w = per_clip(cn, hand, base + "_pred")
+                    xg, _ = per_clip(cn, hand, base + "_gt")
+                    b = boot_stat(xp, w, idx[hand]) / boot_stat(xg, w, idx[hand])
+                    m = wmean(xp, w) / wmean(xg, w)
+                    lo, hi = np.quantile(b, [0.025, 0.975])
+                else:
+                    x, w = per_clip(cn, hand, k)
+                    if k == "jerk_ratio":
+                        w = None
+                        x = np.log(x)            # geometric mean of per-clip ratios
+                        m, lo, hi = np.exp(ci(x, w, idx[hand]))
+                    else:
+                        m, lo, hi = ci(x, w, idx[hand])
+                summary.append(dict(config=cn, hand=hand, metric=k, mean=m, lo=lo, hi=hi, n=len(clips[hand]), runs=len(configs[cn])))
+                row.append(fmt(m, lo, hi, 2 if ("ratio" in k) else 1))
+            md.append("| " + " | ".join(row) + " |")
+
+    # ------------------------------------------------ key-hit sensitivity
+    keyed = [c for c in cnames if has_keys(c) and c != REF] + ([REF] if REF in systems else [])
+    curves = []
+    if kidx is not None and keyed:
+        md.append("\n## Key-hit sensitivity (% of onsets; same onsets for every system)\n")
+        md.append("Tolerance in white-key widths at the onset frame:\n")
+        md.append("| System | " + " | ".join(f"±{t:g} key" for t in TOLS) + " |\n|" + "---|" * (len(TOLS) + 1))
+        for cn in keyed:
+            vals = [key_clip(cn, tol=t).mean() * 100 for t in TOLS]
+            curves += [dict(system=cn, kind="tol", x=t, hit=v) for t, v in zip(TOLS, vals)]
+            md.append(f"| {cn} | " + " | ".join(f"{v:.1f}" for v in vals) + " |")
+        md.append("\nTime window around the onset (±0.5 key):\n")
+        md.append("| System | " + " | ".join(f"±{w} frames ({w / 30 * 1000:.0f} ms)" for w in WINDOWS) + " |\n|" + "---|" * (len(WINDOWS) + 1))
+        for cn in keyed:
+            vals = [key_clip(cn, window=w).mean() * 100 for w in WINDOWS]
+            curves += [dict(system=cn, kind="window", x=w, hit=v) for w, v in zip(WINDOWS, vals)]
+            md.append(f"| {cn} | " + " | ".join(f"{v:.1f}" for v in vals) + " |")
+        md.append("\nKeyboard calibration perturbed, and cross-fitted keyboard (fit on one half of the clip, score the other):\n")
+        vars_ = ["main"] + list(PERTURB) + ["crossfit"]
+        md.append("| System | " + " | ".join(vars_) + " |\n|" + "---|" * (len(vars_) + 1))
+        ranks = {}
+        for cn in keyed:
+            vals = [np.nanmean(key_clip(cn, variant=v)) * 100 for v in vars_]
+            curves += [dict(system=cn, kind="calibration", x=v, hit=h) for v, h in zip(vars_, vals)]
+            ranks[cn] = vals
+            md.append(f"| {cn} | " + " | ".join(fmt(v, d=1) for v in vals) + " |")
+        models_only = [c for c in ranks if c != REF and not c.startswith(("Static", "Video shifted"))]
+        if len(models_only) > 1:
+            order = [tuple(sorted(models_only, key=lambda c: -ranks[c][j])) for j in range(len(vars_))]
+            md.append(f"\nModel ranking identical under all {len(vars_)} calibrations: **{len(set(order)) == 1}**.")
+        md.append("\nBy keyboard-fit quality (RMS of the GT fit, white keys):\n")
+        cuts = [0.5, 1.0, 1.5, np.inf]
+        md.append("| System | " + " | ".join(f"< {c:g} ({sum(v < c for v in kb_rms.values())} clips)" for c in cuts) + " |\n|" + "---|" * (len(cuts) + 1))
+        for cn in keyed:
+            vals = []
+            for cut in cuts:
+                cl = sorted(c for c, v in kb_rms.items() if v < cut)
+                vals.append(np.nanmean(key_clip(cn, clipl=cl)) * 100 if cl else np.nan)
+            curves += [dict(system=cn, kind="fit", x=c, hit=v) for c, v in zip(cuts, vals)]
+            md.append(f"| {cn} | " + " | ".join(fmt(v, d=1) for v in vals) + " |")
+
+    # ------------------------------------------------ paired comparisons
+    prs = []
+    comps = reg.get("comparisons", [])
+    if comps:
+        md.append("\n## Paired comparisons (A − B, right hand; 95% paired bootstrap interval, two-sided p)\n")
+        mets = [k for k, _ in ACC] + ["wrist_sd_xy_mm_pred", "key_hit_pct"]
+        md.append("| A − B | " + " | ".join(mets) + " |\n|" + "---|" * (len(mets) + 1))
+        for A, B in comps:
+            if A not in configs or B not in configs:
+                continue
+            row = [f"{A} − {B}"]
+            for k in mets:
+                if k == "key_hit_pct":
+                    if not (has_keys(A) and has_keys(B)) or kidx is None:
+                        row.append("–"); continue
+                    e, lo, hi, p = paired(key_clip(A) * 100, key_clip(B) * 100, None, kidx)
+                else:
+                    xa, w = per_clip(A, "right", k)
+                    xb, _ = per_clip(B, "right", k)
+                    e, lo, hi, p = paired(xa, xb, w, idx["right"])
+                prs.append(dict(a=A, b=B, metric=k, diff=e, lo=lo, hi=hi, p=p))
+                row.append(f"{e:+.2f} [{lo:+.2f}, {hi:+.2f}] p={p:.3f}")
+            md.append("| " + " | ".join(row) + " |")
+
+    # ------------------------------------------------ training runs / sampling seeds
+    runs = []
+    multi = [c for c in cnames if len(configs[c]) > 1]
+    if multi:
+        md.append("\n## Spread over training runs and sampling seeds (right hand)\n")
+        md.append("Each run scored on its own; mean, SD and 95% t-interval over runs.\n")
+        mets = ["rot_all_deg", "wrist_xy_cm", "mpjpe_rr_mm", "wrist_sd_xy_mm_pred", "key_hit_pct"]
+        md.append("| Config | Runs | " + " | ".join(mets) + " |\n|" + "---|" * (len(mets) + 2))
+        for cn in multi:
+            row = [cn, str(len(configs[cn]))]
+            for k in mets:
+                vals = []
+                for name in configs[cn]:
+                    if k == "key_hit_pct":
+                        m = {r["clip"]: r["hit"] for r in systems[name]["keys"] if r["variant"] == "main" and r["window"] == MAIN_WINDOW and abs(r["tol"] - MAIN_TOL) < 1e-9}
+                        vals.append(np.nanmean([m.get(c, np.nan) for c in key_clips]) * 100)
+                    else:
+                        m = {r["clip"]: r for r in systems[name]["motion"] if r["hand"] == "right"}
+                        x = [m[c].get(k, np.nan) if c in m else np.nan for c in clips["right"]]
+                        w = [m[c]["frames"] if c in m else 0 for c in clips["right"]]
+                        vals.append(wmean(x, w))
+                    runs.append(dict(config=cn, system=name, metric=k, value=vals[-1],
+                                     run=systems[name]["meta"].get("run"), sample_seed=systems[name]["meta"].get("sample_seed")))
+                mu, lo, hi = t_interval(vals)
+                row.append(f"{mu:.2f} ± {np.std(vals, ddof=1):.2f} [{lo:.2f}, {hi:.2f}]")
+            md.append("| " + " | ".join(row) + " |")
+
+    # ------------------------------------------------ sampling speed
+    sp = [n for n in systems if systems[n]["meta"].get("steps")]
+    if sp:
+        md.append("\n## Sampling steps: quality against time\n")
+        head = ["Model", "Sampler", "Steps", "s / clip (H100)", "Rotation (°)", "MPJPE-RR (mm)", "FGD (paper)", "Finger speed ÷ video", "Key hit (%)"]
+        md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
+        for n in sorted(sp, key=lambda n: (systems[n]["meta"]["config"].split(" @")[0], systems[n]["meta"].get("sampler", ""), -systems[n]["meta"]["steps"])):
+            me = systems[n]["meta"]
+            cn = me["config"]
+            vals = []
+            for k in ("rot_all_deg", "mpjpe_rr_mm", "fgd_paper"):
+                x, w = per_clip(cn, "right", k)
+                vals.append(fmt(*ci(x, w, idx["right"]), d=2))
+            xp, w = per_clip(cn, "right", "finger_speed_degs_pred")
+            xg, _ = per_clip(cn, "right", "finger_speed_degs_gt")
+            vals.append(fmt(wmean(xp, w) / wmean(xg, w), d=2))
+            vals.append(fmt(*ci(key_clip(cn) * 100, None, kidx), d=1) if has_keys(cn) and kidx is not None else "–")
+            md.append(f"| {me.get('model', cn)} | {me.get('sampler', '')} | {me['steps']} | {fmt(me.get('sec_per_clip'), d=2)} | " + " | ".join(vals) + " |")
+
+    (out / "tables.md").write_text("\n".join(md) + "\n")
+    for fname, rows in (("summary.csv", summary), ("paired.csv", prs), ("keys_curves.csv", curves), ("runs.csv", runs)):
+        if rows:
+            with open(out / fname, "w", newline="") as f:
+                w = csv.DictWriter(f, list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+    print((out / "tables.md").read_text())
+
+
+if __name__ == "__main__":
+    main()
