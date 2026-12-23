@@ -23,7 +23,7 @@ from ueval.keys import MAIN_TOL, MAIN_WINDOW, PERTURB, TOLS, WINDOWS  # noqa: E4
 from ueval.stats import boot_index, boot_stat, ci, paired, t_interval, wmean  # noqa: E402
 
 REF = "Video reference"
-ACC = [("rot_all_deg", "Rotation (°)"), ("rot_fingers_deg", "Finger rot. (°)"),
+ACC = [("rot_all_deg", "Rotation (°)"), ("rot_fingers_deg", "Finger rot. (°)"), ("rot_global_deg", "Global rot. (°)"),
        ("wrist_xy_cm", "Wrist XY (cm)"), ("mpjpe_rr_mm", "MPJPE-RR (mm)"),
        ("wrist_vel_err_cms", "Wrist vel. err (cm/s)"), ("fgd_paper", "FGD (paper)")]
 AMP = [("wrist_sd_xy_mm_pred", "Wrist SD XY (mm)"), ("wrist_sd_xy_mm_ratio", "÷ video"),
@@ -162,7 +162,7 @@ def main():
         if hand == "right" and REF in systems and kidx is not None:
             m, lo, hi = ci(key_clip(REF) * 100, None, kidx)
             summary.append(dict(config=REF, hand="both", metric="key_hit_pct", mean=m, lo=lo, hi=hi, n=len(key_clips), runs=1))
-            md.append(f"| {REF} | – | 0 | 0 | 0 | 0 | 0 | 0 | 0 | {fmt(m, lo, hi, 1)} |")
+            md.append(f"| {REF} | – | " + " | ".join(["0"] * (len(ACC) + 1)) + f" | {fmt(m, lo, hi, 1)} |")
 
     # ------------------------------------------------ movement amplitude
     for hand in ("right", "left"):
@@ -233,6 +233,20 @@ def main():
         if len(models_only) > 1:
             order = [tuple(sorted(models_only, key=lambda c: -ranks[c][j])) for j in range(len(vars_))]
             md.append(f"\nModel ranking identical under all {len(vars_)} calibrations: **{len(set(order)) == 1}**.")
+        md.append("\nTiming lift: hit rate at the onset minus the hit rate of the same notes 0.5 s / 1 s away "
+                  "(mean of before and after; onsets with both frames inside the clip). Hands that are merely near the "
+                  "played keys get no lift; 95% clip-bootstrap intervals.\n")
+        offs = sorted({int(r["variant"][4:]) for n in systems for r in systems[n]["keys"] if str(r["variant"]).startswith("away")})
+        md.append("| System | " + " | ".join(f"at onset / {o / 30:g} s away / lift" for o in offs) + " |\n|" + "---|" * (len(offs) + 1))
+        for cn in keyed:
+            cells = []
+            for o in offs:
+                at, aw = key_clip(cn, variant=f"at{o}") * 100, key_clip(cn, variant=f"away{o}") * 100
+                e, lo, hi = ci(at - aw, None, kidx)
+                summary.append(dict(config=cn, hand="both", metric=f"key_lift_{o}", mean=e, lo=lo, hi=hi, n=len(key_clips), runs=len(configs.get(cn, [cn]))))
+                curves.append(dict(system=cn, kind="lift", x=o, hit=e))
+                cells.append(f"{np.nanmean(at):.1f} / {np.nanmean(aw):.1f} / **{e:+.1f}** [{lo:+.1f}, {hi:+.1f}]")
+            md.append(f"| {cn} | " + " | ".join(cells) + " |")
         md.append("\nBy keyboard-fit quality (RMS of the GT fit, white keys):\n")
         cuts = [0.5, 1.0, 1.5, np.inf]
         md.append("| System | " + " | ".join(f"< {c:g} ({sum(v < c for v in kb_rms.values())} clips)" for c in cuts) + " |\n|" + "---|" * (len(cuts) + 1))
@@ -249,17 +263,22 @@ def main():
     comps = reg.get("comparisons", [])
     if comps:
         md.append("\n## Paired comparisons (A − B, right hand; 95% paired bootstrap interval, two-sided p)\n")
-        mets = [k for k, _ in ACC] + ["wrist_sd_xy_mm_pred", "key_hit_pct"]
+        mets = [k for k, _ in ACC] + ["wrist_sd_xy_mm_pred", "finger_speed_degs_pred", "key_hit_pct", "key_lift_30"]
         md.append("| A − B | " + " | ".join(mets) + " |\n|" + "---|" * (len(mets) + 1))
         for A, B in comps:
             if A not in configs or B not in configs:
                 continue
             row = [f"{A} − {B}"]
             for k in mets:
-                if k == "key_hit_pct":
+                if k in ("key_hit_pct", "key_lift_30"):
                     if not (has_keys(A) and has_keys(B)) or kidx is None:
                         row.append("–"); continue
-                    e, lo, hi, p = paired(key_clip(A) * 100, key_clip(B) * 100, None, kidx)
+                    if k == "key_hit_pct":
+                        xa, xb = key_clip(A) * 100, key_clip(B) * 100
+                    else:
+                        xa = (key_clip(A, variant="at30") - key_clip(A, variant="away30")) * 100
+                        xb = (key_clip(B, variant="at30") - key_clip(B, variant="away30")) * 100
+                    e, lo, hi, p = paired(xa, xb, None, kidx)
                 else:
                     xa, w = per_clip(A, "right", k)
                     xb, _ = per_clip(B, "right", k)

@@ -30,7 +30,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from ueval.data import BASELINES, KEYS, clip_notes, load_items, load_npz, load_registry  # noqa: E402
+from ueval.data import BASELINES, KEYS, clip_notes, load_items, load_npz, load_registry, time_averaged  # noqa: E402
 from ueval.keys import clip_keys  # noqa: E402
 from ueval.kinematics import Kinematics  # noqa: E402
 from ueval.motion import hand_metrics, pooled_fgd  # noqa: E402
@@ -48,13 +48,18 @@ def _init(kin_path, gt_dir, data_root, notes_dir, with_keys):
 
 
 def _score_clip(job):
-    item, systems = job          # systems: list of (name, dir|None (=baseline), suffix)
+    item, systems = job          # systems: list of (name, dir|None (=baseline)|"timeavg:<name>", suffix)
     c = item["clip"]
     gt = load_npz(G["gt_dir"] / f"{c}_gt.npz")
     clips, checks, motion = {}, {}, []
     for name, d, suffix in systems:
         if d is None:
             clips[name] = BASELINES[name](gt)
+            continue
+        if d.startswith("timeavg:"):
+            src = d[len("timeavg:"):]
+            if src in clips:
+                clips[name] = time_averaged(clips[src], gt)
             continue
         f = Path(d) / f"{c}{suffix}"
         if not f.exists():
@@ -99,6 +104,8 @@ def main():
     ap.add_argument("--no_keys", action="store_true")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 4)))
     ap.add_argument("--limit", type=int, default=None, help="first N clips (smoke test)")
+    ap.add_argument("--time_averaged", default=None,
+                    help="comma-separated model names: also score each one's own clip-mean (motionless) version")
     ap.add_argument("--allow_partial", action="store_true", help="also score models with missing clips")
     a = ap.parse_args()
 
@@ -123,6 +130,9 @@ def main():
     systems = [(m["name"], m["dir"], m["suffix"]) for m in models]
     if a.baselines:
         systems += [(b, None, None) for b in BASELINES]
+    if a.time_averaged:
+        want = [s.strip() for s in a.time_averaged.split(",")]
+        systems += [(f"{n} | time-averaged", f"timeavg:{n}", None) for n in want if n in {m["name"] for m in models}]
     out = Path(a.out)
     notes_dir = out / "notes"
     print(f"{len(items)} clips, {len(systems)} systems, kin={a.kin}", flush=True)

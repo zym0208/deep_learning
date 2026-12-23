@@ -27,7 +27,8 @@ cd "$HERE"
 if [ -n "$ONLY" ]; then
   python -u evaluate.py --registry "$REG" --kin "$KIN" --out "$OUT" --only "$ONLY"
 else
-  python -u evaluate.py --registry "$REG" --kin "$KIN" --out "$OUT" --baselines
+  python -u evaluate.py --registry "$REG" --kin "$KIN" --out "$OUT" --baselines \
+    --time_averaged "${TIMEAVG:-S2C pretrained,S2C fine-tuned (ft_real),Model 2,Model 2 + HCAA,Model 2 + Self (control)}"
 fi
 python report.py --results "$OUT" --registry "$REG"
 python figures.py --results "$OUT" || echo "(figures failed: matplotlib?)"

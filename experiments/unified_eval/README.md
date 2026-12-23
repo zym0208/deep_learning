@@ -33,7 +33,13 @@ cross-fitted keyboard (fit on one half of the clip, score the other); clips grou
 
 Reference baselines computed from the GT itself: **Static hands (oracle mean)** (the clip's mean
 GT pose and wrist, never moving) and **Video shifted 2 s** (the clip's own GT, two seconds late).
-A useful metric must rank a real model above these.
+A useful metric must rank a real model above these. With `--time_averaged` each listed model is
+also scored as its own motionless version (every frame = its clip mean): if that scores better,
+the frame-wise metric rewards predicting the mean rather than moving.
+
+Timing lift (key hits): hit rate at the onset minus the hit rate of the same notes 0.5 s / 1 s
+away. Hands that are only near the played keys get no lift; the plain hit rate cannot tell them
+apart from hands that arrive on time.
 
 Definitions are in the module docstrings: `ueval/motion.py`, `ueval/keys.py`, `ueval/stats.py`.
 

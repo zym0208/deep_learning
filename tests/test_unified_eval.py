@@ -96,7 +96,8 @@ def synthetic(tmp_path_factory):
            "comparisons": [["Noisy", "Still"]]}
     (d / "reg.json").write_text(json.dumps(reg))
     subprocess.run([sys.executable, str(UE / "evaluate.py"), "--registry", str(d / "reg.json"), "--kin",
-                    str(d / "tips.npz"), "--out", str(d / "out"), "--baselines", "--workers", "2"], check=True)
+                    str(d / "tips.npz"), "--out", str(d / "out"), "--baselines", "--workers", "2",
+                    "--time_averaged", "Noisy"], check=True)
     subprocess.run([sys.executable, str(UE / "report.py"), "--results", str(d / "out"), "--registry",
                     str(d / "reg.json")], check=True)
     return d
@@ -165,3 +166,12 @@ def test_hand_metrics_skips_invalid_hand():
     g = _gt_clip(np.random.default_rng(3))
     g["valid_right"] = np.zeros(T)
     assert hand_metrics(g, g, "right") is None
+
+
+def test_timing_lift_and_time_averaged(synthetic):
+    s = _summary(synthetic)
+    assert abs(s[("Static hands (oracle mean)", "both", "key_lift_30")]) < 1e-9     # no motion, no lift
+    assert s[("Video reference", "both", "key_lift_30")] > 10
+    ta = "Noisy | time-averaged"
+    assert s[(ta, "right", "wrist_sd_xy_mm_ratio")] < 1e-6
+    assert abs(s[(ta, "right", "wrist_xy_cm")] - s[("Still", "right", "wrist_xy_cm")]) < 0.1

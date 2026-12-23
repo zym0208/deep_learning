@@ -108,3 +108,17 @@ def baseline_shifted(gt, seconds=2.0, fps=30):
 
 BASELINES = {"Static hands (oracle mean)": baseline_static,
              "Video shifted 2 s": baseline_shifted}
+
+
+def time_averaged(pred, gt):
+    """A model's own prediction with every frame replaced by its mean over the clip's GT-valid frames:
+    same placement and average hand shape as the model, no motion. If this scores better than the
+    model itself, the frame-wise error metric rewards predicting the mean rather than moving."""
+    out = {}
+    for hand in ("right", "left"):
+        valid = np.asarray(gt[f"valid_{hand}"]).reshape(-1) > 0.5
+        for k in (f"{hand}_pose", f"{hand}_trans"):
+            x = np.asarray(pred[k], float)
+            m = x[: len(valid)][valid].mean(0) if valid.any() else x.mean(0)
+            out[k] = np.repeat(m[None], len(x), 0)
+    return out

@@ -12,6 +12,10 @@ What this module adds for the report:
   * cross-fitted keyboard      fit on one half of the clip (in time), score the other half and
                                vice versa: removes the advantage the ground truth gets from being
                                the data the keyboard was fitted to
+  * timing lift                the same onsets scored 0.5 s and 1 s away from the onset (mean of the
+                               frames before and after); a hand that is merely near the played keys
+                               scores the same at and away from the onset, so hit(onset) - hit(away)
+                               measures timing, which the plain hit rate does not
   * matched onsets             every system is scored on the same onsets: a hand's fingertips
                                count only on frames where the video tracker found that hand
 """
@@ -31,6 +35,7 @@ MAIN_TOL, MAIN_WINDOW = 0.5, 0
 PERTURB = {"shift-0.5": (-0.5, 1.0), "shift-0.25": (-0.25, 1.0), "shift+0.25": (0.25, 1.0),
            "shift+0.5": (0.5, 1.0), "scale0.95": (0.0, 0.95), "scale1.05": (0.0, 1.05)}
 FPS = 30.0
+OFFSETS = (15, 30)          # frames: 0.5 s and 1 s away from the onset, for the timing lift
 
 
 def tips2d(clip, kin, gt_valid):
@@ -103,6 +108,22 @@ def clip_keys(gt, systems, notes, kin, duration=8.0):
                 rows.append(dict(system=name, variant="main", window=w, tol=tol,
                                  hit=float((d < tol).mean()), n=int(len(d)),
                                  dist_mm=float(np.mean(np.minimum(d, 3.0)) * WHITE_KEY_MM)))
+        for off in OFFSETS:
+            T = len(tips)
+            ok = (frame - off >= 0) & (frame + off < T)
+            fm, fp = np.clip(frame - off, 0, T - 1), np.clip(frame + off, 0, T - 1)
+            for h in ("right", "left"):        # same hands visible at and away from the onset
+                v = valid[h]
+                ok &= (v[frame] == v[fm]) & (v[frame] == v[fp])
+            if ok.any():
+                d1 = onset_distances(tips, pitch[ok], frame[ok] - off, kb, MAIN_WINDOW)
+                d2 = onset_distances(tips, pitch[ok], frame[ok] + off, kb, MAIN_WINDOW)
+                d0 = onset_distances(tips, pitch[ok], frame[ok], kb, MAIN_WINDOW)
+                rows.append(dict(system=name, variant=f"away{off}", window=MAIN_WINDOW, tol=MAIN_TOL,
+                                 hit=float(((d1 < MAIN_TOL).mean() + (d2 < MAIN_TOL).mean()) / 2), n=int(ok.sum()),
+                                 dist_mm=np.nan))
+                rows.append(dict(system=name, variant=f"at{off}", window=MAIN_WINDOW, tol=MAIN_TOL,
+                                 hit=float((d0 < MAIN_TOL).mean()), n=int(ok.sum()), dist_mm=np.nan))
         for var, (sh, sc) in PERTURB.items():
             d = onset_distances(tips, pitch, frame, kb, MAIN_WINDOW, sh, sc)
             rows.append(dict(system=name, variant=var, window=MAIN_WINDOW, tol=MAIN_TOL,
