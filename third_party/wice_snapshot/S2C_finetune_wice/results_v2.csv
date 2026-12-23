@@ -1,0 +1,2 @@
+name,split,clips,frames,rot_all_deg,rot_fingers_deg,wrist_xy_cm,wrist_3d_cm,mpjpe_rr_mm,mpjpe_mm,jerk_pred,jerk_gt
+S2C_check,pianomotion_8020/test,5,1046,10.0195,9.7880,3.4321,61.4082,16.5616,613.6655,344.7752,611.1849
