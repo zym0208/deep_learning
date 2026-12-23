@@ -182,7 +182,7 @@ def main():
         L["total"].backward()
         opt.step()
         for k, v in L.items():
-            run[k] = run.get(k, 0.0) + float(v)
+            run[k] = run.get(k, 0.0) + v.item()
         if (it + 1) % 200 == 0:
             rec = {"it": it + 1, "lr": lr_at(it), "time": round(time.time() - t0, 1),
                    **{f"train_{k}": v / 200 for k, v in run.items()}}

@@ -16,7 +16,7 @@ set -eo pipefail
 cd $SLURM_SUBMIT_DIR; source env.sh
 LINE=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" configs.txt)
 NAME=${LINE%%|*}; REST=${LINE#*|}; SEEDS=${REST%%|*}; ARGS=${REST#*|}
-ARGS=${ARGS//POSI_CKPT/$POSI_CKPT}
+ARGS=${ARGS//POSI_CKPT/$POSI_CKPT}; ARGS=${ARGS//POSI7000/$POSI7000}
 echo "config $NAME seeds [$SEEDS] args [$ARGS]"; nvidia-smi -L
 mkdir -p $OUT/runs
 for s in $SEEDS; do

@@ -15,3 +15,4 @@ c13_lr_velmask_masknone|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1
 c14_lr_velmask_maskalibi|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --mask alibi
 c15_lr_velmask_amp1_30k|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --iters 30000
 c16_midi_only_amp1|0 1 2|--lr 2e-4 --sched cosine --warmup 500 --vel_mask 1 --amp_w 1 --extra midi --no_audio
+c00b_orig_iter7000|0|--iters 0 --load_posi POSI7000
