@@ -17,6 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--base", default=str(HERE / "models_wice.json"))
 ap.add_argument("--extra_dir", default=None)
 ap.add_argument("--speed_root", default=None)
+ap.add_argument("--extra_glob", action="append", default=[], help="more fragment files, e.g. '/x/entry_*.json'")
 ap.add_argument("--out", required=True)
 a = ap.parse_args()
 base = a.base
@@ -28,12 +29,20 @@ if a.speed_root and Path(a.speed_root).is_dir():
 reg = json.loads(Path(base).read_text())
 models = {m["name"]: m for m in reg["models"]}
 comps = [tuple(c) for c in reg.get("comparisons", [])]
-for f in sorted(Path(a.extra_dir).glob("*.json")) if a.extra_dir and Path(a.extra_dir).is_dir() else []:
+import glob
+files = sorted(Path(a.extra_dir).glob("*.json")) if a.extra_dir and Path(a.extra_dir).is_dir() else []
+for g in a.extra_glob:
+    files += [Path(x) for x in sorted(glob.glob(g))]
+for f in files:
     try:
         frag = json.loads(f.read_text())
     except json.JSONDecodeError as e:
         print("SKIP unreadable fragment", f, e)
         continue
+    if isinstance(frag, list):                          # a bare list of model entries
+        frag = {"models": frag}
+    elif "name" in frag and "dir" in frag:              # a single model entry
+        frag = {"models": [frag]}
     for m in frag.get("models", []):
         models[m["name"]] = m
     comps += [tuple(c) for c in frag.get("comparisons", [])]

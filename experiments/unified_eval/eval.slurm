@@ -30,7 +30,8 @@ REGD=${REGD:-$VSC_SCRATCH/ueval/registry.d}
 if [ -d "$REGD" ] || [ -n "$FINAL" ]; then
   MERGED=$OUT.registry.json
   mkdir -p "$(dirname "$OUT")"
-  python merge_registry.py --base "$REG" --extra_dir "$REGD" ${FINAL:+--speed_root $VSC_SCRATCH/speed} --out "$MERGED"
+  python merge_registry.py --base "$REG" --extra_dir "$REGD" \
+    --extra_glob "$VSC_SCRATCH/wrist_exp/s2/entry_*.json" ${FINAL:+--speed_root $VSC_SCRATCH/speed} --out "$MERGED"
   REG=$MERGED
 fi
 if [ -n "$ONLY" ]; then
