@@ -355,6 +355,9 @@ def build(src_path: Path, out_dir: Path):
             p = para(doc, "", num, style="Abstract", size=9)
             add_run(p, "Index Terms", size=9, b=True, i=True)
             add_run(p, "—" + joined[len("%keywords"):].strip(), size=9, b=True, i=True)
+        elif head.startswith("#! "):
+            p = doc.add_paragraph(style="Heading 5")
+            add_run(p, joined[3:], size=10)
         elif head.startswith("## "):
             p = doc.add_paragraph(style="Heading 2")
             for t, f in runs_of(joined[3:], num):
