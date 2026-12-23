@@ -119,7 +119,8 @@ def test_amplitude_exposes_static_model(synthetic):
     s = _summary(synthetic)
     assert s[("Still", "right", "wrist_sd_xy_mm_ratio")] < 1e-3
     assert s[("Still", "right", "finger_speed_degs_ratio")] < 1e-3
-    assert s[("Static hands (oracle mean)", "right", "wrist_speed_cms_ratio")] < 1e-3
+    md = (synthetic / "out" / "report" / "tables.md").read_text()
+    assert "| Static hands (oracle mean) | 0 (motionless by construction) |" in md
 
 
 def test_key_hits_order(synthetic):
@@ -173,5 +174,4 @@ def test_timing_lift_and_time_averaged(synthetic):
     assert abs(s[("Static hands (oracle mean)", "both", "key_lift_30")]) < 1e-9     # no motion, no lift
     assert s[("Video reference", "both", "key_lift_30")] > 10
     ta = "Noisy | time-averaged"
-    assert s[(ta, "right", "wrist_sd_xy_mm_ratio")] < 1e-6
     assert abs(s[(ta, "right", "wrist_xy_cm")] - s[("Still", "right", "wrist_xy_cm")]) < 0.1

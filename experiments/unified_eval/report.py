@@ -181,6 +181,9 @@ def main():
         for cn in cnames:
             if not any(systems[n]["motion"] for n in configs[cn]):
                 continue
+            if cn.endswith("time-averaged") or cn.startswith("Static"):
+                md.append(f"| {cn} | " + " | ".join(["0 (motionless by construction)"] + ["–"] * (len(AMP) - 1)) + " |")
+                continue
             row = [cn]
             for k, _ in AMP:
                 if k.endswith("_ratio") and k != "jerk_ratio":

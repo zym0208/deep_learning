@@ -4,7 +4,7 @@ sampling-speed runs), so a queued evaluation job picks up models added after it 
     python merge_registry.py --base models_wice.json --extra_dir $VSC_SCRATCH/ueval/registry.d \
         [--speed_root $VSC_SCRATCH/speed] --out merged.json
 A fragment is any *.json with {"models": [...], "comparisons": [...]} (same fields as the registry).
-Later names win; comparisons are de-duplicated.
+The same name later wins; the same prediction folder under a second name is skipped (first name kept);\ncomparisons are de-duplicated.
 """
 import argparse
 import json
@@ -44,6 +44,12 @@ for f in files:
     elif "name" in frag and "dir" in frag:              # a single model entry
         frag = {"models": [frag]}
     for m in frag.get("models", []):
+        key = (str(Path(m["dir"])), m.get("suffix", "_s2c.npz"))
+        other = next((n for n, x in models.items() if n != m["name"] and
+                      (str(Path(x["dir"])), x.get("suffix", "_s2c.npz")) == key), None)
+        if other:                                   # same predictions listed twice: keep the first name
+            print(f"  duplicate of {other!r}, skipped: {m['name']!r} ({m['dir']})")
+            continue
         models[m["name"]] = m
     comps += [tuple(c) for c in frag.get("comparisons", [])]
     print(f"fragment {f.name}: {len(frag.get('models', []))} models")
