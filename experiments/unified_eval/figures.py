@@ -150,6 +150,36 @@ def main():
         fig.savefig(out / "keyhit_tol.png")
         plt.close(fig)
 
+    # ---------------------------------------------------------------- key-hit level and timing lift
+    lift = [m for m in main_models + ["Static hands (oracle mean)", "Video shifted 2 s", "Video reference"]
+            if (m, "both", "key_lift_30") in S]
+    if lift:
+        fig, axes = plt.subplots(1, 2, figsize=(7.4, 0.36 * len(lift) + 1.3), dpi=200, sharey=True)
+        y = np.arange(len(lift))[::-1]
+        for ax, (k, title, unit) in zip(axes, [("key_hit_pct", "Key hit at the onset", "% of onsets"),
+                                                ("key_lift_30", "Timing lift: at onset − 1 s away", "percentage points")]):
+            v = np.array([S[(m, "both", k)]["mean"] for m in lift])
+            lo = np.array([S[(m, "both", k)]["lo"] for m in lift])
+            hi = np.array([S[(m, "both", k)]["hi"] for m in lift])
+            cols = [INK if m == "Video reference" else (GREY if m.startswith(("Static", "Video shifted")) else C[0]) for m in lift]
+            ax.barh(y, v, height=0.6, color=cols, zorder=2)
+            ok = np.isfinite(lo)
+            ax.errorbar(v[ok], y[ok], xerr=[(v - lo)[ok], (hi - v)[ok]], fmt="none", ecolor=INK, elinewidth=1, capsize=2, zorder=3)
+            xmax = float(np.nanmax(np.where(ok, hi, v))) * 1.18
+            for yi, vi, hii in zip(y, v, np.where(ok, hi, v)):
+                ax.text(max(hii, vi, 0) + 0.02 * xmax, yi, f"{vi:.1f}", va="center", fontsize=7, color=INK)
+            ax.axvline(0, color="#b3b3b3", lw=0.8)
+            ax.set_xlim(min(0, float(np.nanmin(lo[ok])) * 1.2 if ok.any() else 0), xmax)
+            ax.set_title(title, fontsize=9, loc="left")
+            ax.set_xlabel(unit, fontsize=8, color=INK2)
+            style(ax)
+            ax.grid(False)
+        axes[0].set_yticks(y)
+        axes[0].set_yticklabels(lift, fontsize=8)
+        fig.tight_layout()
+        fig.savefig(out / "keyhit_lift.png")
+        plt.close(fig)
+
     # ---------------------------------------------------------------- sampling speed
     sp = []
     for d in (res / "models").iterdir():
