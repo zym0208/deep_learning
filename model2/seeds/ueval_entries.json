@@ -1,0 +1,125 @@
+{
+ "about": "HCAA thread entries for experiments/unified_eval/models_wice.json; append 'models' and 'comparisons'. Seeded runs use the final step and train-consistent inference, so they are separate configs from the December runs (best-val checkpoint, singleton mask).",
+ "models": [
+  {
+   "name": "Model 2 seed 1",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 seed 2",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 seed 3",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + Self control seed 1",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + Self control seed 2",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + Self control seed 3",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 1",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 2",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 3",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 1",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 2",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 3",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + S2C diff-attention seed 1",
+   "config": "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/s2cdiff_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + S2C diff-attention seed 2",
+   "config": "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/s2cdiff_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 1 (singleton mask)",
+   "config": "Model 2 + HCAA cross (seeded, step 19999, singleton mask)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_final",
+   "run": 1
+  }
+ ],
+ "comparisons": [
+  [
+   "Model 2 + HCAA cross (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 + HCAA cross (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + Self control (seeded, step 19999)",
+   "Model 2 (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + HCAA cross seed 1 (singleton mask)",
+   "Model 2 + HCAA cross seed 1"
+  ]
+ ]
+}

@@ -38,3 +38,27 @@ PM10M_ROOT=/path/to/PianoMotion10M pytest tests/test_model2_hcaa.py
 Checks: same input/output shape as the baseline, the right hand's output reacts to the left
 hand only through the cross-attention, and loss/backward/sampling run inside
 `GaussianDiffusion1D_piano2pose`.
+
+## Seeded fusion ablation (Dec 23)
+
+`two_stream_unet.py` holds every two-stream variant in one class (`--variant` in `run_variant.py`):
+`self` (control, no exchange), `cross` (= December HCAA), `gated` (control + zero-initialised gated
+cross-attention), `s2cdiff` (S2C's published differential attention, per-hand projections).
+Parameters at our size: baseline 273.6 M, self/cross 307.2 M, gated 324.0 M, s2cdiff 365.9 M.
+
+Changes to the protocol, and why:
+* `--seed`: the December comparison had one run per model, so seed variation was unknown.
+* All runs are evaluated at the same pre-chosen step (`final_state.pt`, iteration 19999). The
+  official script keeps only the lowest-validation checkpoint, but that validation loss comes from
+  a few randomly sampled batches (Self picked step 8000, HCAA 14000).
+* `--no_singleton_mask`: `Unet1D.set_xcond` applies a periodic causal mask only when the batch has
+  one sample, i.e. at test time but never in training. Predictions now run as in training
+  (`tests/test_model2_two_stream.py` checks that the mask changes the output and the fix removes it).
+* Stage 1 stays `m2f_posi_tf4` for every run.
+
+```bash
+cd $VSC_SCRATCH/PianoMotion10M && python $REPO/model2/run_variant.py --variant gated --check_patch train_diffusion.py
+cd $REPO/model2/seeds && bash submit_seeds.sh self:1 cross:1 gated:1     # then the next waves
+```
+Each run writes `$VSC_SCRATCH/m2_seed_preds/<variant>_s<seed>_final_nomask/` (197 test clips,
+same order as `cache_m2_hcaa`) with `diag_hands.csv` (per-hand wrist-orientation diagnostics).
