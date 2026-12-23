@@ -4,16 +4,161 @@
  "splits": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2_hcaa/splits.json",
  "data_root": "/scratch/leuven/395/vsc39592/pianomotion_8020",
  "models": [
-  {"name": "S2C pretrained", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_8020"},
-  {"name": "S2C fine-tuned (ft_real)", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_ft_real"},
-  {"name": "Model 2", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2"},
-  {"name": "Model 2 + HCAA", "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2_hcaa"},
-  {"name": "Model 2 + Self (control)", "dir": "/scratch/leuven/394/vsc39484/playing_eval.99qYWb/control/predictions"}
+  {
+   "name": "S2C pretrained",
+   "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_8020"
+  },
+  {
+   "name": "S2C fine-tuned (ft_real)",
+   "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_ft_real"
+  },
+  {
+   "name": "Model 2",
+   "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2"
+  },
+  {
+   "name": "Model 2 + HCAA",
+   "dir": "/scratch/leuven/395/vsc39592/shared_yumin/cache_m2_hcaa"
+  },
+  {
+   "name": "Model 2 + Self (control)",
+   "dir": "/scratch/leuven/394/vsc39484/playing_eval.99qYWb/control/predictions"
+  },
+  {
+   "name": "Model 2 seed 1",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 seed 2",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 seed 3",
+   "config": "Model 2 (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + Self control seed 1",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + Self control seed 2",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + Self control seed 3",
+   "config": "Model 2 + Self control (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 1",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 2",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 3",
+   "config": "Model 2 + HCAA cross (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 1",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 2",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 3",
+   "config": "Model 2 + gated HCAA (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s3_final_nomask",
+   "run": 3
+  },
+  {
+   "name": "Model 2 + S2C diff-attention seed 1",
+   "config": "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/s2cdiff_s1_final_nomask",
+   "run": 1
+  },
+  {
+   "name": "Model 2 + S2C diff-attention seed 2",
+   "config": "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/s2cdiff_s2_final_nomask",
+   "run": 2
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 1 (singleton mask)",
+   "config": "Model 2 + HCAA cross (seeded, step 19999, singleton mask)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_final",
+   "run": 1
+  }
  ],
  "comparisons": [
-  ["Model 2 + HCAA", "Model 2 + Self (control)"],
-  ["Model 2 + HCAA", "Model 2"],
-  ["S2C fine-tuned (ft_real)", "S2C pretrained"],
-  ["S2C pretrained", "Model 2 + HCAA"]
+  [
+   "Model 2 + HCAA",
+   "Model 2 + Self (control)"
+  ],
+  [
+   "Model 2 + HCAA",
+   "Model 2"
+  ],
+  [
+   "S2C fine-tuned (ft_real)",
+   "S2C pretrained"
+  ],
+  [
+   "S2C pretrained",
+   "Model 2 + HCAA"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 + HCAA cross (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + Self control (seeded, step 19999)",
+   "Model 2 (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, step 19999)",
+   "Model 2 (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + S2C diff-attention (seeded, step 19999)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + HCAA cross seed 1 (singleton mask)",
+   "Model 2 + HCAA cross seed 1"
+  ]
  ]
 }

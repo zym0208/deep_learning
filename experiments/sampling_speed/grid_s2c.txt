@@ -1,0 +1,7 @@
+# S2C pretrained (official dual-hand sampler is the existing cache_8020 = 1000 steps, seed 0)
+0  dpmpp2m  25   logsnr   0 none
+0  dpmpp2m  15   logsnr   0 none
+0  dpmpp2m  10   logsnr   0 none
+0  ddim     25   official 0 none
+0  ddim     10   official 0 none
+1  official 1000 official 1 none

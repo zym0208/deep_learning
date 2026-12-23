@@ -99,6 +99,7 @@ def main():
     ap.add_argument("--no_keys", action="store_true")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 4)))
     ap.add_argument("--limit", type=int, default=None, help="first N clips (smoke test)")
+    ap.add_argument("--allow_partial", action="store_true", help="also score models with missing clips")
     a = ap.parse_args()
 
     reg = load_registry(a.registry)
@@ -109,6 +110,16 @@ def main():
         unknown = set(want) - {m["name"] for m in models}
         assert not unknown, f"not in registry: {unknown}"
         models = [m for m in models if m["name"] in want]
+    clip_ids = [it["clip"] for it in items]
+    ready, skipped = [], []
+    for m in models:          # models whose predictions are not (all) there yet are skipped, not half-scored
+        n = sum((Path(m["dir"]) / f"{c}{m['suffix']}").exists() for c in clip_ids) if Path(m["dir"]).is_dir() else 0
+        (ready if n == len(clip_ids) or a.allow_partial else skipped).append(m) if n else skipped.append(m)
+        if 0 < n < len(clip_ids):
+            print(f"  {m['name']}: only {n}/{len(clip_ids)} predictions", flush=True)
+    for m in skipped:
+        print(f"SKIP (predictions not complete): {m['name']} {m['dir']}", flush=True)
+    models = ready
     systems = [(m["name"], m["dir"], m["suffix"]) for m in models]
     if a.baselines:
         systems += [(b, None, None) for b in BASELINES]

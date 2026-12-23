@@ -1,0 +1,22 @@
+# task  sampler  steps  spacing   sample_seed  amp
+# Model 2 + HCAA (December checkpoint iter 14000), train-consistent inference (--no_singleton_mask).
+0  official 1000 official 0 none
+1  official 1000 official 1 none
+2  dpmpp2m  25   logsnr   0 none
+2  dpmpp2m  15   logsnr   0 none
+2  dpmpp2m  10   logsnr   0 none
+2  dpmpp2m  5    logsnr   0 none
+2  ddim     50   official 0 none
+2  ddim     25   official 0 none
+2  ddim     10   official 0 none
+2  dpmpp2m  50   logsnr   0 none
+2  ddim     25   logsnr   0 none
+2  dpmpp2m  25   uniform  0 none
+2  dpmpp2m  15   logsnr   1 none
+2  dpmpp2m  15   logsnr   2 none
+2  dpmpp2m  25   logsnr   0 bf16
+3  ddpm     250  official 0 none
+3  ddpm     100  official 0 none
+3  ddim     100  official 0 none
+3  ddim     10   logsnr   0 none
+3  dpmpp2m  10   uniform  0 none

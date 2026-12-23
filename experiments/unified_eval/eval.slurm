@@ -17,7 +17,7 @@
 set -eo pipefail
 HERE=${HERE:-$SLURM_SUBMIT_DIR}
 REG=${REG:-$HERE/models_wice.json}
-KIN=${KIN:-/scratch/leuven/394/vsc39484/playing_eval.99qYWb/control/tips.npz}
+KIN=${KIN:-/scratch/leuven/394/vsc39484/playing_eval.99qYWb/tips.npz}
 OUT=${OUT:-$VSC_SCRATCH/ueval/results}
 module load cluster/wice/batch PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
