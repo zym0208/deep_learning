@@ -19,7 +19,7 @@ DATA=${DATA:-/scratch/leuven/395/vsc39592/pianomotion_8020}
 OUTROOT=${OUTROOT:-$VSC_SCRATCH/speed}
 TASK=${SLURM_ARRAY_TASK_ID:-${TASK:-0}}
 # N_CLIPS=12 with task 1 = timing-only run of the 1000-step sampler (the quality reference is cache_8020)
-module load ${GPUMOD:-cluster/wice/gpu_h100} PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
+module load cluster/wice/${GPUMOD:-gpu_h100} PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 cd "$S2CDIR"
 grep -v '^#' "$HERE/grid_s2c.txt" | awk -v t="$TASK" '$1==t' | while read -r _ SAMPLER STEPS SPACING SEED AMP; do
