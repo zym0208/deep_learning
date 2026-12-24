@@ -69,7 +69,10 @@ def main():
               f"predictor was trained on)\n")
     md.append("Mean [95% stratified clip-bootstrap interval, {:,} resamples]. Δ = seen − unseen; "
               "DiD = (Δ of model) − (Δ of the control, the last model listed). Videos of both groups are unseen "
-              "by every model (no test video is in any training list).\n".format(N_BOOT))
+              "by every model (no test video is in any training list). Caveats: the seen group is only two uploaders, so "
+              "training exposure is confounded with those two uploaders' recording set-ups (the control model and the "
+              "video's own key hit, equal in both groups, speak against an easier group); clips of one uploader are "
+              "correlated, so the clip bootstrap understates the uncertainty of the group contrast.\n".format(N_BOOT))
     measures = [("wrist_xy_cm", "right", "Wrist XY right (cm)"), ("wrist_xy_cm", "left", "Wrist XY left (cm)"),
                 ("rot_all_deg", "right", "Rotation right (°)"), ("key", None, "Key hit (%)")]
     for metric, hand, label in measures:
@@ -90,7 +93,8 @@ def main():
             return wmean(x, w), (x * w)[idx[g]].sum(1) / w[idx[g]].sum(1)
 
         md.append(f"\n## {label} (clips: {len(groups['seen'])} seen, {len(groups['unseen'])} unseen)\n")
-        md.append("| Model | Seen | Unseen | Δ seen − unseen | DiD vs " + models[-1] + " |\n|---|---|---|---|---|")
+        md.append("| Model | Seen | Unseen | Δ seen − unseen | DiD vs " + models[-1] + " | − " + models[-1] +
+                  ", seen (paired) | − " + models[-1] + ", unseen (paired) |\n|---|---|---|---|---|---|---|")
         ctrl = {g: dist(models[-1], g) for g in groups}
         cd = ctrl["seen"][1] - ctrl["unseen"][1]
         for m in data:
@@ -106,10 +110,26 @@ def main():
                 e = (s[0] - u[0]) - (ctrl["seen"][0] - ctrl["unseen"][0])
                 row.update(did=e, did_lo=q(dd)[0], did_hi=q(dd)[1])
                 did = f"{e:+.2f} [{q(dd)[0]:+.2f}, {q(dd)[1]:+.2f}]"
+                for g in groups:             # paired difference to the control within each group
+                    gd = dist(m, g)[1] - ctrl[g][1]
+                    e = dist(m, g)[0] - ctrl[g][0]
+                    row.update({f"vs_ctrl_{g}": e, f"vs_ctrl_{g}_lo": q(gd)[0], f"vs_ctrl_{g}_hi": q(gd)[1]})
+                    did += f" | {e:+.2f} [{q(gd)[0]:+.2f}, {q(gd)[1]:+.2f}]"
+            else:
+                did += " | | "
             rows.append(row)
             md.append(f"| {m} | {s[0]:.2f} [{row['seen_lo']:.2f}, {row['seen_hi']:.2f}] | "
                       f"{u[0]:.2f} [{row['unseen_lo']:.2f}, {row['unseen_hi']:.2f}] | "
                       f"{row['delta']:+.2f} [{row['delta_lo']:+.2f}, {row['delta_hi']:+.2f}] | {did} |")
+    md.append("\n## Wrist XY right (cm) per uploader (frame-weighted; test videos per uploader in brackets)\n")
+    md.append("| Uploader | Seen by S2C wrist | " + " | ".join(models) + " |\n|---|---|" + "---|" * len(models))
+    wr = {m: motion(m, "right", "wrist_xy_cm") for m in models}
+    ups = sorted({up_of[c] for c in up_of}, key=lambda u: -sum(up_of[c] == u for c in up_of))
+    for u in ups:
+        cl = [c for c in up_of if up_of[c] == u and all(c in wr[m] for m in models)]
+        if cl:
+            vals = [wmean([wr[m][c][0] for c in cl], [wr[m][c][1] for c in cl]) for m in models]
+            md.append(f"| {u} ({len(cl)}) | {'yes' if u in seen_ups else 'no'} | " + " | ".join(f"{v:.2f}" for v in vals) + " |")
     out = Path(a.out or Path(a.results) / "report" / "uploader_split.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(md) + "\n")
