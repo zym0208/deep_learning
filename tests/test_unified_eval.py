@@ -69,7 +69,8 @@ def synthetic(tmp_path_factory):
     np.savez(d / "tips.npz", J=kin.J, pa=kin.parents, mean=kin.hands_mean.reshape(-1),
              v=kin.tip_v, w=kin.tip_w, D=kin.tip_D)
     gt_dir, perfect, noisy, still = d / "gt", d / "perfect", d / "noisy", d / "still"
-    for p in (gt_dir, perfect, noisy, still):
+    half, broken = d / "half", d / "broken"
+    for p in (gt_dir, perfect, noisy, still, half, broken):
         p.mkdir()
     items = []
     notes_dir = d / "out" / "notes"
@@ -84,6 +85,12 @@ def synthetic(tmp_path_factory):
         np.savez(noisy / f"{c}_s2c.npz", **nz, fps=30)
         st = {k: np.repeat(v.mean(0, keepdims=True), T, 0) for k, v in pred.items()}
         np.savez(still / f"{c}_s2c.npz", **st, fps=30)
+        if i < 6:
+            np.savez(half / f"{c}_s2c.npz", **nz, fps=30)      # a run still writing its predictions
+        np.savez(broken / f"{c}_s2c.npz", **nz, fps=30)
+        if i == 11:                                           # last file cut off mid-write
+            f = broken / f"{c}_s2c.npz"
+            f.write_bytes(f.read_bytes()[:100])
         np.savez(noisy / f"{c}_gt.npz", **g)                 # matching own GT
         (notes_dir / f"{c}_notes.json").write_text(json.dumps({"notes": _notes_from(g, kin, rng)}))
         items.append({"clip": c, "up": "u", "video": f"BVtest{i:02d}"})
@@ -92,6 +99,8 @@ def synthetic(tmp_path_factory):
            "models": [{"name": "Perfect", "dir": str(perfect)},
                       {"name": "Noisy", "dir": str(noisy)},
                       {"name": "Still", "dir": str(still)},
+                      {"name": "Half", "dir": str(half)},
+                      {"name": "Broken", "dir": str(broken)},
                       {"name": "Noisy run 2", "config": "Noisy", "dir": str(noisy), "run": 1},
                       {"name": "M ref s0", "config": "M @ official-official-1000", "dir": str(perfect), "steps": 1000,
                        "sampler": "official", "spacing": "official", "model": "M", "sec_per_clip": 10.0, "gpu": "fake"},
@@ -101,10 +110,23 @@ def synthetic(tmp_path_factory):
     (d / "reg.json").write_text(json.dumps(reg))
     subprocess.run([sys.executable, str(UE / "evaluate.py"), "--registry", str(d / "reg.json"), "--kin",
                     str(d / "tips.npz"), "--out", str(d / "out"), "--baselines", "--workers", "2",
-                    "--time_averaged", "Noisy"], check=True)
+                    "--time_averaged", "Noisy", "--settle_s", "0"], check=True)
     subprocess.run([sys.executable, str(UE / "report.py"), "--results", str(d / "out"), "--registry",
                     str(d / "reg.json")], check=True)
     return d
+
+
+def test_incomplete_or_unreadable_folders_are_skipped(synthetic):
+    done = {p.name for p in (synthetic / "out" / "models").iterdir()}
+    assert "Noisy" in done and "Half" not in done and "Broken" not in done
+    sys.path.insert(0, str(UE))
+    import evaluate
+    clips = [f"BVtest{i:02d}_seq_0000" for i in range(12)]
+    m = {"dir": str(synthetic / "noisy"), "suffix": "_s2c.npz"}
+    assert evaluate._ready(m, clips, settle_s=0) == (12, None)
+    assert "still being written" in evaluate._ready(m, clips, settle_s=1e9)[1]
+    assert evaluate._ready({**m, "dir": str(synthetic / "half")}, clips, settle_s=0) == (6, None)
+    assert "unreadable" in evaluate._ready({**m, "dir": str(synthetic / "broken")}, clips, settle_s=0)[1]
 
 
 def _summary(d):

@@ -65,7 +65,11 @@ def _score_clip(job):
         if not f.exists():
             checks[name] = "missing"
             continue
-        clips[name] = load_npz(f)
+        try:
+            clips[name] = load_npz(f)
+        except Exception:                # e.g. a file still being written: counted as missing, model dropped below
+            checks[name] = "missing"
+            continue
         own = Path(d) / f"{c}_gt.npz"
         if own.exists():
             o = load_npz(own)
@@ -93,6 +97,28 @@ def _score_clip(job):
     return c, motion, keys, info, checks, frames, gframes
 
 
+def _ready(m, clip_ids, settle_s=180, recent_s=3600):
+    """(number of prediction files present, problem or None). A complete folder still counts as not ready
+    if a file changed in the last settle_s seconds, or a file written in the last recent_s seconds won't open."""
+    d = Path(m["dir"])
+    if not d.is_dir():
+        return 0, None
+    have = [f for f in (d / f"{c}{m['suffix']}" for c in clip_ids) if f.exists()]
+    if len(have) < len(clip_ids):
+        return len(have), None
+    now = time.time()
+    ages = [now - f.stat().st_mtime for f in have]
+    if min(ages) < settle_s:
+        return len(have), f"newest prediction only {min(ages):.0f} s old (still being written?)"
+    for f, age in zip(have, ages):
+        if age < recent_s:
+            try:
+                load_npz(f)
+            except Exception as e:
+                return len(have), f"unreadable {f.name}: {e!r}"[:200]
+    return len(have), None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--registry", required=True)
@@ -107,6 +133,8 @@ def main():
     ap.add_argument("--time_averaged", default=None,
                     help="comma-separated model names: also score each one's own clip-mean (motionless) version")
     ap.add_argument("--allow_partial", action="store_true", help="also score models with missing clips")
+    ap.add_argument("--settle_s", type=float, default=180,
+                    help="a complete folder whose newest prediction is younger than this is not scored yet")
     a = ap.parse_args()
 
     reg = load_registry(a.registry)
@@ -120,10 +148,12 @@ def main():
     clip_ids = [it["clip"] for it in items]
     ready, skipped = [], []
     for m in models:          # models whose predictions are not (all) there yet are skipped, not half-scored
-        n = sum((Path(m["dir"]) / f"{c}{m['suffix']}").exists() for c in clip_ids) if Path(m["dir"]).is_dir() else 0
-        (ready if n == len(clip_ids) or a.allow_partial else skipped).append(m) if n else skipped.append(m)
+        n, problem = _ready(m, clip_ids, a.settle_s)
+        (ready if (n == len(clip_ids) and not problem) or a.allow_partial else skipped).append(m) if n else skipped.append(m)
         if 0 < n < len(clip_ids):
             print(f"  {m['name']}: only {n}/{len(clip_ids)} predictions", flush=True)
+        if problem:
+            print(f"  {m['name']}: {problem}", flush=True)
     for m in skipped:
         print(f"SKIP (predictions not complete): {m['name']} {m['dir']}", flush=True)
     models = ready
@@ -145,6 +175,12 @@ def main():
             if i % 20 == 0:
                 print(f"  {i + 1}/{len(items)} clips, {time.time() - t0:.0f} s", flush=True)
 
+    if not a.allow_partial:      # a prediction that could not be read during scoring: drop the model, never half-score it
+        bad = {n for r in res for n, v in r[4].items() if v == "missing"}
+        for n in sorted(bad):
+            print(f"SKIP (unreadable predictions during scoring): {n}", flush=True)
+        systems = [s for s in systems if s[0] not in bad]
+        models = [m for m in models if m["name"] not in bad]
     names = [s[0] for s in systems] + (["Video reference"] if not a.no_keys else [])
     for name in names:
         d = out / "models" / slug(name)
