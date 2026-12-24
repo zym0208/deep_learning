@@ -18,6 +18,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--out_root", required=True)
 ap.add_argument("--s", required=True, help="shared_yumin")
 ap.add_argument("--frag", required=True)
+ap.add_argument("--wristonly", nargs="*", default=["c07_lr_velmask_cqt_s0", "c08_lr_velmask_amp1_cqt_s0"],
+                help="extra stage 1 runs (e.g. with the CQT input, which Piano2Posi cannot load) paired "
+                     "with the December Model 2 poses")
 a = ap.parse_args()
 O, S = Path(a.out_root), Path(a.s)
 items = [x["clip"] for x in json.load(open(S / "cache_m2_hcaa" / "splits.json"))["test"]]
@@ -28,14 +31,14 @@ def complete(d):
     return all((Path(d) / f"{c}_s2c.npz").exists() for c in items)
 
 
-for pick in ("A", "B"):
-    f = O / "s2" / f"pick_{pick}.txt"
-    if not f.exists():
-        continue
-    run = f.read_text().strip()
+picks = [(p, (O / "s2" / f"pick_{p}.txt").read_text().strip()) for p in ("A", "B")
+         if (O / "s2" / f"pick_{p}.txt").exists()]
+picks += [(r, r) for r in a.wristonly]
+for pick, run in picks:
+    label = f"pick {pick}" if pick in ("A", "B") else run
     pred = O / "s2" / f"pred_{run}"
-    name = f"Model 2 + new stage 1 (pick {pick})"
-    if complete(pred):
+    name = f"Model 2 + new stage 1 ({label})"
+    if pick in ("A", "B") and complete(pred):
         models.append({"name": name, "config": name, "dir": str(pred), "run": 0, "stage1_run": run})
         comps.append([name, "Model 2"])
     # wrist only: December Model 2 poses + this run's stage 1 track (as stage 2 would receive it)
@@ -54,7 +57,7 @@ for pick in ("A", "B"):
         np.savez(d / f"{c}_s2c.npz", right_pose=m["right_pose"], left_pose=m["left_pose"],
                  right_trans=p[:, :3].astype(np.float32), left_trans=p[:, 3:].astype(np.float32), fps=30)
     if complete(d):
-        n2 = f"Model 2 poses + new wrist (pick {pick})"
+        n2 = f"Model 2 poses + new wrist ({label})"
         models.append({"name": n2, "config": n2, "dir": str(d), "run": 0, "stage1_run": run})
         comps.append([n2, "Model 2"])
 orc = O / "s2" / "pred_oracle_A"
