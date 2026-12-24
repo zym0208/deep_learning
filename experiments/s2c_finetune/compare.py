@@ -14,7 +14,7 @@ import os
 
 import numpy as np
 
-KEYS = ('rot_all_deg', 'rot_fingers_deg', 'wrist_xy_cm')
+KEYS = ('rot_all_deg', 'rot_fingers_deg', 'wrist_xy_cm', 'wrist_3d_cm')
 
 
 def load(d):
@@ -41,7 +41,7 @@ def main():
     data = {n: load(d) for n, d in systems}
     ref = systems[0][0]
     rng = np.random.default_rng(42)
-    lines = ['| System | seeds | clips | rotation deg | finger deg | wrist XY cm |', '|---|---:|---:|---:|---:|---:|']
+    lines = ['| System | seeds | clips | rotation deg | finger deg | wrist XY cm | wrist 3-D cm |', '|---|---:|---:|---:|---:|---:|---:|']
     table = {}
     for n, _ in systems:
         runs = data[n]
@@ -57,8 +57,8 @@ def main():
         cells = [f'{m:.3f} ± {s:.3f}' if len(per_seed) > 1 else f'{m:.3f}' for m, s in zip(per_seed.mean(0), sd)]
         lines.append(f'| {n} | {len(runs)} | {len(clips)} | ' + ' | '.join(cells) + ' |')
     lines += ['', f'Paired differences vs {ref} (system minus reference; negative = better), clips resampled {a.boot}x:', '',
-              '| System | seeds used | rotation deg [95% CI] | finger deg [95% CI] | wrist XY cm [95% CI] | clips improved (rotation) |',
-              '|---|---:|---:|---:|---:|---:|']
+              '| System | seeds used | rotation deg [95% CI] | finger deg [95% CI] | wrist XY cm [95% CI] | wrist 3-D cm [95% CI] | clips improved (rotation) |',
+              '|---|---:|---:|---:|---:|---:|---:|']
     for n, _ in systems[1:]:
         seeds = sorted(set(data[n]) & set(data[ref])) or None
         if seeds is None:          # different seeds: average each system over its own seeds
