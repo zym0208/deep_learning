@@ -200,7 +200,25 @@ Each subsection below takes one problem left open in December and follows the sa
 
 **Placement bounds the frame-wise wrist error.** A motionless wrist at each clip's true mean still has the lowest XY error of all (3.40 / 4.36 cm), better than every model including S2C, because the clip-mean offset (3.2–3.7 cm for every model) depends on each video's camera set-up, which the audio cannot reveal. On the motion error, which removes the offset, the best wrists beat a motionless one (C07 2.89 cm and S2C 2.74 cm against 3.40 cm, right hand), so they predict real movement. A hand-written pitch rule reaches only 3.28 / 4.34 cm, and its fitted slopes are tiny (2.7 and −1.1 mm per white key, against about 23 mm for a real key): the image x axis runs roughly along the keyboard in the overhead view, but at a scale and offset that vary between videos, so the mapping from notes to wrist position is camera-dependent and has to be learned. The 10,000-iteration runs were still improving at the end, so the improved numbers are not converged.
 
-@pending Stage-2 retrained on the two validation-selected stage-1 models: full shared-evaluation rows (rotation, MPJPE, FGD, amplitude ratios, key hit, timing lift), plus the two isolation rows (December poses with the new wrist; oracle video wrist).
+**Does a better wrist help the poses?** On validation only, the selection picked C07 (seed 0) as the most accurate configuration (A) and C08 (seed 0) as the one with realistic amplitude (B). We then ran three tests ([#tab:stage2]): swapping the new wrist track into the December Model 2 poses without retraining, which isolates the wrist's own contribution to key hits; retraining stage 2 on wrist A with the unchanged official command (one run); and sampling that retrained stage 2 with the video's own wrist track, an oracle upper bound.
+
+@table tab:stage2 | Stage 2 with the new wrist (right hand; one run per row)
+| System | Rot. (°) | Wrist XY (cm) | Wrist SD ratio R / L | FGD (clip) | Key hit (%) |
+| Model 2 (December) | 16.46 | 4.88 | 0.31 / 0.17 | 1.44 | 44.0 |
+| Model 2, seed 1 (final / best-val.) | 16.45 / 15.83 | 4.88 | 0.31 / 0.17 | 1.46 / 1.33 | 41.1 (final) |
+| Dec. poses + wrist A | 16.46 | 4.30 | 0.54 / 0.53 | 1.44 | 46.1 |
+| Dec. poses + wrist B | 16.46 | 4.44 | 0.93 / 0.96 | 1.44 | 46.5 |
+| Stage 2 retrained on A | 15.01 | 4.30 | 0.54 / 0.53 | 1.18 | 44.2 |
+| Retrained A + video wrist (oracle) | 15.01 | 0 | 1.00 / 1.00 | 1.17 | 50.8 |
+| S2C, released | 11.03 | 4.30 | 0.87 / 0.73 | 0.71 | 54.1 |
+@note A = C07 seed 0 (constant-Q input), B = C08 seed 0 (constant-Q + amplitude loss), both chosen on validation. Wrist XY in this table is right-hand; the left-hand values are 6.31 (December), 5.27 (A) and 5.39 (B) cm. Retrained A uses its best-validation checkpoint (validation loss 0.0511), like the 15.83° row.
+@end
+
+**A better wrist alone raises key hits and timing.** With the December poses fixed and only the wrist changed, wrist A raises key hits by +2.1 pp [0.1, 4.2] and the timing lift by +2.6 pp [0.4, 4.7]; wrist B, which moves as much as the video, raises them by +2.5 pp [0.6, 4.4] and +4.6 pp [2.3, 6.9]. The resulting lifts, +3.9 pp [2.3, 5.5] (A) and +5.9 pp [4.0, 7.9] (B), are the first in this report that place Model 2 clearly above zero, and with the video's wrist the lift reaches +8.2 pp, level with S2C's +8.5 pp. Because the finger poses are identical in these rows, the timing that Model 2 lacked came from where its wrist was, not from its fingers. **Even a perfect wrist leaves Model 2 below S2C.** The oracle guide raises key hits by +6.8 pp [4.7, 8.7] over Model 2, but remains 3.3 pp [0.9, 5.7] below released S2C, so the rest of the gap lies in the finger poses.
+
+**Retraining stage 2 is inconclusive with one run.** Stage 2 retrained on wrist A does not add key hits over Model 2 (+0.2 pp [−1.8, 2.0]) and is 1.95 pp [0.7, 3.2] below the swap row with the same wrist, but two runs of the *unchanged* Model 2 already differ by 2.95 pp [1.3, 4.6], so one run per condition cannot resolve effects of this size. Its lower rotation error (−1.46° [−1.66, −1.25]) and FGD (−0.26) are below every baseline run (15.83–16.46°, FGD 1.33–1.46), but they too rest on a single run; moreover, the same weights sampled with the oracle wrist give the same rotation (15.01°) and FGD (1.17), so at sampling time the poses hardly depend on the wrist guide: the finger rotations of the two samplings differ by 0.00° [−0.02, 0.02]. The retrained run also moves its fingers more jerkily and does worse on keys than the plain wrist swap. We report this gain as suggestive, not established.
+
+@pending Stage 2 retrained on wrist B (one run), if it is evaluated before the cutoff.
 
 
 ## Problem 3: does cross-hand attention help?
