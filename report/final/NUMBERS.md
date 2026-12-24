@@ -13,3 +13,4 @@
 | Table I (decoder study), 1.16 → 0.86 mm mask observation, Unity 148 s | December report, branch claude/final-report-demo (`report/Playing_by_Ear_Report.pdf`) |
 | Data split sizes, audit | Coordinator's data audit (23 Dec); PianoMotion10M paper (8,399 test clips, 14 uploaders) |
 | References | checked online 24 Dec; `/mnt/project-files/report_review/verified_references.md` |
+- VI-F paired differences vs 1000-step reference: /mnt/project-files/eval_speed/results_sampling/paired_vs_1000.md
