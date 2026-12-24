@@ -1,7 +1,8 @@
 """Choose the U-Net fine-tuning run/checkpoint on VALIDATION only, and summarise all runs.
 
 python select_best.py $OUT/runs            -> markdown table (step 0 vs best fine-tuned step per run)
-python select_best.py $OUT/runs --print_ckpt  -> path of best.pt with the lowest validation rotation error
+python select_best.py $OUT/runs --print_ckpt  -> path of best.pt with the lowest validation rotation error,
+                                                 among FINISHED runs (DONE present) only
 """
 import argparse
 import csv
@@ -45,7 +46,9 @@ def main():
                           done=os.path.exists(os.path.join(run, 'DONE')),
                           has_ckpt=os.path.exists(os.path.join(run, 'best.pt'))))
     if a.print_ckpt:
-        ok = [t for t in table if t['has_ckpt']]
+        ok = [t for t in table if t['has_ckpt'] and t['done']]      # finished runs only
+        if not ok:
+            raise SystemExit('no finished fine-tuning run with best.pt (DONE missing)')
         print(os.path.join(min(ok, key=lambda t: t['best'])['path'], 'best.pt'))
         return
     print(f'| Run | step 0 (released) | best fine-tuned | at step | last | at step | finished |')
