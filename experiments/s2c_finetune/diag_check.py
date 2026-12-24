@@ -32,6 +32,8 @@ def main():
     p.add_argument('--cache2', default=None)
     p.add_argument('--ours', default=None)
     p.add_argument('--n', type=int, default=4)
+    p.add_argument('--batch_test', type=int, default=0,
+                   help='N>0: also compare batched (B=N) vs batch-1 wrist guides with TF32 off and on, per axis')
     a = p.parse_args()
     import transformers
     print('torch', torch.__version__, 'transformers', transformers.__version__, 'device', C.DEV,
@@ -75,6 +77,22 @@ def main():
             print('  ours batch-1 vs A1 file (batched):', axis_mm(g1, o))
         print('  value ranges  cache z [%.3f, %.3f]  ours z [%.3f, %.3f]  GT z [%.3f, %.3f] (m)' % (
             cached[:, 2].min(), cached[:, 2].max(), g1[:, 2].min(), g1[:, 2].max(), rp[:, 3].min(), rp[:, 3].max()))
+    if a.batch_test:
+        clips = want_all = [c['clip'] for c in json.load(open(a.clips_json))['test']][:a.batch_test]
+        auds = torch.stack([torch.as_tensor(ds.__getitem__(idx[c], True)[0]['audio']).float() for c in clips]).to(C.DEV)
+        cached = np.stack([np.load(os.path.join(a.cache, c + '_s2c.npz'))['right_trans'] for c in clips])
+        hook = C.SingletonMask([posi], 'on')
+        for tf32 in (False, True):
+            torch.backends.cuda.matmul.allow_tf32 = tf32
+            torch.backends.cudnn.allow_tf32 = tf32
+            with torch.no_grad():
+                gb = torch.cat([posi(auds[i:i + 16], 240) for i in range(0, len(clips), 16)]).float().cpu().numpy() * scale
+                g1 = torch.cat([posi(auds[i:i + 1], 240) for i in range(len(clips))]).float().cpu().numpy() * scale
+            f = lambda x, y: axis_mm(x.reshape(-1, 3), y.reshape(-1, 3))
+            print(f'\nTF32 {tf32}: batched(16) vs batch-1: {f(gb, g1)}')
+            print(f'TF32 {tf32}: batch-1 vs cache_8020:   {f(g1, cached)}')
+            print(f'TF32 {tf32}: batched vs cache_8020:   {f(gb, cached)}')
+        hook.remove()
     with torch.no_grad():
         x1 = posi.processor(batch_audio[0][None], sampling_rate=16000, return_tensors='pt', padding='longest').input_values
         x2 = posi.processor(torch.stack(batch_audio[:2]), sampling_rate=16000, return_tensors='pt', padding='longest').input_values
