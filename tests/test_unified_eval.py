@@ -92,7 +92,11 @@ def synthetic(tmp_path_factory):
            "models": [{"name": "Perfect", "dir": str(perfect)},
                       {"name": "Noisy", "dir": str(noisy)},
                       {"name": "Still", "dir": str(still)},
-                      {"name": "Noisy run 2", "config": "Noisy", "dir": str(noisy), "run": 1}],
+                      {"name": "Noisy run 2", "config": "Noisy", "dir": str(noisy), "run": 1},
+                      {"name": "M ref s0", "config": "M @ official-official-1000", "dir": str(perfect), "steps": 1000,
+                       "sampler": "official", "spacing": "official", "model": "M", "sec_per_clip": 10.0, "gpu": "fake"},
+                      {"name": "M fast s0", "config": "M @ dpmpp2m-logsnr-15", "dir": str(noisy), "steps": 15,
+                       "sampler": "dpmpp2m", "spacing": "logsnr", "model": "M", "sec_per_clip": 0.2, "gpu": "fake"}],
            "comparisons": [["Noisy", "Still"]]}
     (d / "reg.json").write_text(json.dumps(reg))
     subprocess.run([sys.executable, str(UE / "evaluate.py"), "--registry", str(d / "reg.json"), "--kin",
@@ -175,3 +179,10 @@ def test_timing_lift_and_time_averaged(synthetic):
     assert s[("Video reference", "both", "key_lift_30")] > 10
     ta = "Noisy | time-averaged"
     assert abs(s[(ta, "right", "wrist_xy_cm")] - s[("Still", "right", "wrist_xy_cm")]) < 0.1
+
+
+def test_sampling_table(synthetic):
+    md = (synthetic / "out" / "report" / "tables.md").read_text()
+    sec = md.split("## Sampling steps")[1]
+    rows = [l for l in sec.splitlines() if l.startswith("| M |")]
+    assert len(rows) == 2 and "| ref |" in rows[0] and "0.20" in rows[1]

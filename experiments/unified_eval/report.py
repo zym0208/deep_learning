@@ -321,20 +321,53 @@ def main():
     sp = [n for n in systems if systems[n]["meta"].get("steps")]
     if sp:
         md.append("\n## Sampling steps: quality against time\n")
-        head = ["Model", "Sampler", "Steps", "s / clip (H100)", "Rotation (°)", "MPJPE-RR (mm)", "FGD (paper)", "Finger speed ÷ video", "Key hit (%)"]
+        md.append("Seconds per 8-s clip: median over clips of the whole model.sample call (stage 1 + denoising), warm GPU, "
+                  "CUDA-synchronised; GPU named per row. Δ columns: paired difference to the same model's 1000-step official "
+                  "sampler (95% clip-bootstrap interval). Configs with several sampling seeds are averaged per clip.\n")
+        head = ["Model", "Sampler", "Spacing", "Steps", "s / clip", "GPU", "Rotation (°)", "Δ rot.", "MPJPE-RR (mm)", "FGD (paper)",
+                "Finger speed ÷ video", "Key hit (%)", "Timing lift (pp)", "Δ lift"]
         md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
-        for n in sorted(sp, key=lambda n: (systems[n]["meta"]["config"].split(" @")[0], systems[n]["meta"].get("sampler", ""), -systems[n]["meta"]["steps"])):
+        cfgs = {}
+        for n in sp:
             me = systems[n]["meta"]
-            cn = me["config"]
-            vals = []
-            for k in ("rot_all_deg", "mpjpe_rr_mm", "fgd_paper"):
+            cfgs.setdefault(me["config"], []).append(me)
+        def lift(c):
+            return (key_clip(c, variant="at30") - key_clip(c, variant="away30")) * 100
+        order = sorted(cfgs, key=lambda c: (cfgs[c][0].get("model", ""), cfgs[c][0]["sampler"] != "official",
+                                            cfgs[c][0]["sampler"], cfgs[c][0].get("spacing", ""), -cfgs[c][0]["steps"]))
+        for cn in order:
+            me = cfgs[cn][0]
+            ref = next((c for c in cfgs if cfgs[c][0].get("model") == me.get("model") and cfgs[c][0]["sampler"] == "official"
+                        and cfgs[c][0].get("amp", "none") == "none"), None)
+            sec = np.nanmean([m.get("sec_per_clip") or np.nan for m in cfgs[cn]])
+            x, w = per_clip(cn, "right", "rot_all_deg")
+            vals = [fmt(*ci(x, w, idx["right"]), d=2)]
+            if ref and ref != cn:
+                xr, _ = per_clip(ref, "right", "rot_all_deg")
+                e, lo, hi, p = paired(x, xr, w, idx["right"])
+                vals.append(f"{e:+.2f} [{lo:+.2f}, {hi:+.2f}]")
+            else:
+                vals.append("ref")
+            for k in ("mpjpe_rr_mm", "fgd_paper"):
                 x, w = per_clip(cn, "right", k)
                 vals.append(fmt(*ci(x, w, idx["right"]), d=2))
             xp, w = per_clip(cn, "right", "finger_speed_degs_pred")
             xg, _ = per_clip(cn, "right", "finger_speed_degs_gt")
             vals.append(fmt(wmean(xp, w) / wmean(xg, w), d=2))
-            vals.append(fmt(*ci(key_clip(cn) * 100, None, kidx), d=1) if has_keys(cn) and kidx is not None else "–")
-            md.append(f"| {me.get('model', cn)} | {me.get('sampler', '')} | {me['steps']} | {fmt(me.get('sec_per_clip'), d=2)} | " + " | ".join(vals) + " |")
+            if has_keys(cn) and kidx is not None:
+                vals.append(fmt(*ci(key_clip(cn) * 100, None, kidx), d=1))
+                vals.append(fmt(*ci(lift(cn), None, kidx), d=1))
+                if ref and ref != cn and has_keys(ref):
+                    e, lo, hi, p = paired(lift(cn), lift(ref), None, kidx)
+                    vals.append(f"{e:+.1f} [{lo:+.1f}, {hi:+.1f}]")
+                else:
+                    vals.append("ref" if ref == cn else "–")
+            else:
+                vals += ["–", "–", "–"]
+            label = me["sampler"] + (f" ({me['amp']})" if me.get("amp", "none") != "none" else "")
+            md.append(f"| {me.get('model', cn)} | {label} | {me.get('spacing', '')} | {me['steps']} | {fmt(sec, d=2)} | "
+                      f"{me.get('gpu', '')} | " + " | ".join(vals) + " |")
+            summary.append(dict(config=cn, hand="right", metric="sec_per_clip", mean=sec, lo=np.nan, hi=np.nan, n=len(clips["right"]), runs=len(cfgs[cn])))
 
     (out / "tables.md").write_text("\n".join(md) + "\n")
     for fname, rows in (("summary.csv", summary), ("paired.csv", prs), ("keys_curves.csv", curves), ("runs.csv", runs)):
