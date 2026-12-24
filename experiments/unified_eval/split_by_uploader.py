@@ -35,6 +35,7 @@ def main():
     ap.add_argument("--models", default="S2C pretrained,Model 2")
     ap.add_argument("--fit_max", type=float, default=1.0)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--counts", default=None, help="CSV up,n_train_videos,n_valid_videos,n_test_videos (adds a table)")
     a = ap.parse_args()
     _, systems, configs, _ = load(a.results, None)
     items = json.loads(Path(a.splits).read_text())["test"]
@@ -130,6 +131,18 @@ def main():
         if cl:
             vals = [wmean([wr[m][c][0] for c in cl], [wr[m][c][1] for c in cl]) for m in models]
             md.append(f"| {u} ({len(cl)}) | {'yes' if u in seen_ups else 'no'} | " + " | ".join(f"{v:.2f}" for v in vals) + " |")
+    if a.counts and Path(a.counts).exists():
+        with open(a.counts) as f:
+            cnt = list(csv.DictReader(f))
+        tot = {k: sum(int(r[k]) for r in cnt) for k in ("n_train_videos", "n_valid_videos", "n_test_videos")}
+        md.append("\n## Videos per uploader in our split (pianomotion_8020 train / valid / test lists)\n")
+        md.append(f"Totals {tot['n_train_videos']} / {tot['n_valid_videos']} / {tot['n_test_videos']} over {len(cnt)} uploaders. "
+                  "The split is video-disjoint, not uploader-disjoint: every test uploader also has training videos, so "
+                  "for our own models every test video is from an uploader seen in training.\n")
+        md.append("| Uploader | Train | Valid | Test | Seen by S2C's released wrist predictor |\n|---|---|---|---|---|")
+        for r in sorted(cnt, key=lambda r: -int(r["n_train_videos"])):
+            md.append(f"| {r['up']} | {r['n_train_videos']} | {r['n_valid_videos']} | {r['n_test_videos']} | "
+                      f"{'yes' if r['up'] in seen_ups else 'no'} |")
     out = Path(a.out or Path(a.results) / "report" / "uploader_split.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(md) + "\n")
