@@ -264,9 +264,14 @@ def main():
     # ------------------------------------------------ paired comparisons
     prs = []
     comps = reg.get("comparisons", [])
-    if comps:
-        md.append("\n## Paired comparisons (A − B, right hand; 95% paired bootstrap interval, two-sided p)\n")
-        mets = [k for k, _ in ACC] + ["wrist_sd_xy_mm_pred", "finger_speed_degs_pred", "key_hit_pct", "key_lift_30"]
+    for hand in ("right", "left"):
+        if not comps:
+            break
+        md.append(f"\n## Paired comparisons (A − B, {hand} hand; 95% paired bootstrap interval, two-sided p)\n")
+        if hand == "left":
+            md.append("Key hit and timing lift are scored over both hands' onsets and appear in the right-hand table only.\n")
+        mets = [k for k, _ in ACC] + ["wrist_sd_xy_mm_pred", "finger_speed_degs_pred"] + \
+            (["key_hit_pct", "key_lift_30"] if hand == "right" else [])
         md.append("| A − B | " + " | ".join(mets) + " |\n|" + "---|" * (len(mets) + 1))
         for A, B in comps:
             if A not in configs or B not in configs:
@@ -283,38 +288,50 @@ def main():
                         xb = (key_clip(B, variant="at30") - key_clip(B, variant="away30")) * 100
                     e, lo, hi, p = paired(xa, xb, None, kidx)
                 else:
-                    xa, w = per_clip(A, "right", k)
-                    xb, _ = per_clip(B, "right", k)
-                    e, lo, hi, p = paired(xa, xb, w, idx["right"])
-                prs.append(dict(a=A, b=B, metric=k, diff=e, lo=lo, hi=hi, p=p))
+                    xa, w = per_clip(A, hand, k)
+                    xb, _ = per_clip(B, hand, k)
+                    e, lo, hi, p = paired(xa, xb, w, idx[hand])
+                prs.append(dict(a=A, b=B, hand=hand if k not in ("key_hit_pct", "key_lift_30") else "both",
+                                metric=k, diff=e, lo=lo, hi=hi, p=p))
                 row.append(f"{e:+.2f} [{lo:+.2f}, {hi:+.2f}] p={p:.3f}")
             md.append("| " + " | ".join(row) + " |")
 
     # ------------------------------------------------ training runs / sampling seeds
     runs = []
     multi = [c for c in cnames if len(configs[c]) > 1]
-    if multi:
-        md.append("\n## Spread over training runs and sampling seeds (right hand)\n")
-        md.append("Each run scored on its own; mean, SD and 95% t-interval over runs.\n")
-        mets = ["rot_all_deg", "wrist_xy_cm", "mpjpe_rr_mm", "wrist_sd_xy_mm_pred", "key_hit_pct"]
+    for hand in ("right", "left"):
+        if not multi:
+            break
+        md.append(f"\n## Spread over training runs and sampling seeds ({hand} hand)\n")
+        md.append("Each run scored on its own: mean ± SD over runs, then the individual runs in run order "
+                  "(with 2-3 runs a t-interval is uninformative; it is in runs.csv). Key hit: both hands' onsets.\n")
+        mets = ["rot_all_deg", "rot_global_deg", "mpjpe_rr_mm", "fgd_paper", "finger_speed_degs_pred"] + \
+            (["key_hit_pct", "key_lift_30"] if hand == "right" else [])
         md.append("| Config | Runs | " + " | ".join(mets) + " |\n|" + "---|" * (len(mets) + 2))
         for cn in multi:
             row = [cn, str(len(configs[cn]))]
+            names = sorted(configs[cn], key=lambda n: (systems[n]["meta"].get("run") or 0, systems[n]["meta"].get("sample_seed") or 0))
             for k in mets:
                 vals = []
-                for name in configs[cn]:
-                    if k == "key_hit_pct":
-                        m = {r["clip"]: r["hit"] for r in systems[name]["keys"] if r["variant"] == "main" and r["window"] == MAIN_WINDOW and abs(r["tol"] - MAIN_TOL) < 1e-9}
-                        vals.append(np.nanmean([m.get(c, np.nan) for c in key_clips]) * 100)
+                for name in names:
+                    if k in ("key_hit_pct", "key_lift_30"):
+                        def km(variant):
+                            m = {r["clip"]: r["hit"] for r in systems[name]["keys"] if r["variant"] == variant
+                                 and r["window"] == MAIN_WINDOW and abs(r["tol"] - MAIN_TOL) < 1e-9}
+                            return np.array([m.get(c, np.nan) for c in key_clips], float)
+                        v = km("main") if k == "key_hit_pct" else km("at30") - km("away30")
+                        vals.append(np.nanmean(v) * 100 if len(v) else np.nan)
                     else:
-                        m = {r["clip"]: r for r in systems[name]["motion"] if r["hand"] == "right"}
-                        x = [m[c].get(k, np.nan) if c in m else np.nan for c in clips["right"]]
-                        w = [m[c]["frames"] if c in m else 0 for c in clips["right"]]
+                        m = {r["clip"]: r for r in systems[name]["motion"] if r["hand"] == hand}
+                        x = [m[c].get(k, np.nan) if c in m else np.nan for c in clips[hand]]
+                        w = None if k in UNWEIGHTED else [m[c]["frames"] if c in m else 0 for c in clips[hand]]
                         vals.append(wmean(x, w))
-                    runs.append(dict(config=cn, system=name, metric=k, value=vals[-1],
-                                     run=systems[name]["meta"].get("run"), sample_seed=systems[name]["meta"].get("sample_seed")))
+                    runs.append(dict(config=cn, system=name, hand=hand if k not in ("key_hit_pct", "key_lift_30") else "both",
+                                     metric=k, value=vals[-1], run=systems[name]["meta"].get("run"),
+                                     sample_seed=systems[name]["meta"].get("sample_seed")))
                 mu, lo, hi = t_interval(vals)
-                row.append(f"{mu:.2f} ± {np.std(vals, ddof=1):.2f} [{lo:.2f}, {hi:.2f}]")
+                runs.append(dict(config=cn, system="(t-interval)", hand=hand, metric=k, value=mu, lo=lo, hi=hi))
+                row.append(f"{mu:.2f} ± {np.std(vals, ddof=1):.2f} (" + ", ".join(f"{v:.2f}" for v in vals) + ")")
             md.append("| " + " | ".join(row) + " |")
 
     # ------------------------------------------------ sampling speed
@@ -382,7 +399,7 @@ def main():
     for fname, rows in (("summary.csv", summary), ("paired.csv", prs), ("keys_curves.csv", curves), ("runs.csv", runs)):
         if rows:
             with open(out / fname, "w", newline="") as f:
-                w = csv.DictWriter(f, list(rows[0]))
+                w = csv.DictWriter(f, list(dict.fromkeys(k for r in rows for k in r)))
                 w.writeheader()
                 w.writerows(rows)
     print((out / "tables.md").read_text())
