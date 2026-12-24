@@ -14,3 +14,4 @@
 | Data split sizes, audit | Coordinator's data audit (23 Dec); PianoMotion10M paper (8,399 test clips, 14 uploaders) |
 | References | checked online 24 Dec; `/mnt/project-files/report_review/verified_references.md` |
 - VI-F paired differences vs 1000-step reference: /mnt/project-files/eval_speed/results_sampling/paired_vs_1000.md
+- VI-F spread split at 2 Hz + Self confirmation + measured CPU times: results_sampling/spread_ratios.md, FINDINGS.md §1b
