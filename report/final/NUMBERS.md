@@ -18,3 +18,4 @@
 - VI-D S2C mask, VI-E H1/H4/H7: /mnt/project-files/s2c_finetune/REPORT_NOTES.md (A final, 24 Dec 11:05)
 - VI-E H5: REPORT_NOTES.md row H5 (final 24 Dec 11:38)
 - VI-C seeded study (seeds 1+2): /mnt/project-files/hcaa/seed_contrasts_s12.md, HCAA_methods_and_findings.md §6.5, fig_hcaa_seeds_s12.png
+- VI-C Self seed1 finger speed 0.93x / jerk 1.25x: /mnt/project-files/eval_speed/results_interim1/FINDINGS.md item 5
