@@ -52,8 +52,10 @@ Changes to the protocol, and why:
   official script keeps only the lowest-validation checkpoint, but that validation loss comes from
   a few randomly sampled batches (Self picked step 8000, HCAA 14000).
 * `--no_singleton_mask`: `Unet1D.set_xcond` applies a periodic causal mask only when the batch has
-  one sample, i.e. at test time but never in training. Predictions now run as in training
-  (`tests/test_model2_two_stream.py` checks that the mask changes the output and the fix removes it).
+  one sample, i.e. at test time but never in training. Tested on the December checkpoints with
+  identical noise (`predict_batched.py --singleton_mask`, `seeds/check_mask.slurm`,
+  `seeds/verify_mask.py`): the condition changes by ~1% and every metric by at most 0.01, so it is
+  negligible. Seeded runs are predicted without it, by `predict_batched.py` (stage 1 per clip as before).
 * Stage 1 stays `m2f_posi_tf4` for every run.
 
 ```bash
