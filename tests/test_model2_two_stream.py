@@ -190,7 +190,8 @@ def test_batch_members_are_independent(fusion):
         dd.Unet1D.set_xcond = orig
 
 
-def test_predict_batched_runs(tmp_path, monkeypatch):
+@pytest.mark.parametrize("mask", [False, True])
+def test_predict_batched_runs(tmp_path, monkeypatch, mask):
     """predict_batched.py end to end with stand-ins for the dataset and stage 1."""
     import json
     import runpy
@@ -231,7 +232,8 @@ def test_predict_batched_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(torch.nn.Module, "to", lambda self, *a, **k: self)
     out = tmp_path / "out"
     monkeypatch.setattr(sys, "argv", ["predict_batched.py", "--exp_path", str(exp), "--data_root", "x",
-                                      "--out", str(out), "--clips_from", str(tmp_path / "splits.json"), "--batch", "2"])
+                                      "--out", str(out), "--clips_from", str(tmp_path / "splits.json"), "--batch", "2"]
+                        + (["--singleton_mask"] if mask else []))
     runpy.run_path(str(Path(__file__).resolve().parents[1] / "model2" / "predict_batched.py"), run_name="__main__")
     assert json.load(open(out / "splits.json"))["test"] == clips
     p = np.load(out / "v3_seq_0000_s2c.npz"); g = np.load(out / "v3_seq_0000_gt.npz")

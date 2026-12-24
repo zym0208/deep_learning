@@ -41,6 +41,9 @@ p.add_argument("--clips_from", default="/scratch/leuven/395/vsc39592/shared_yumi
 p.add_argument("--batch", type=int, default=40)
 p.add_argument("--sample_seed", type=int, default=0)
 p.add_argument("--limit", type=int, default=0, help="only the first N clips (for a quick check)")
+p.add_argument("--singleton_mask", action="store_true",
+               help="apply the denoiser's batch-1 mask to every clip (as the per-clip December predictions "
+                    "did), with the same sampling noise as without it: isolates the effect of the mask")
 a = p.parse_args()
 
 args = argparse.Namespace(**json.load(open(a.exp_path + "/args.txt")))
@@ -65,6 +68,16 @@ state = torch.load(os.path.join(a.exp_path, a.ckpt), map_location="cpu")
 model.load_state_dict(state["state_dict"])
 print("loaded", a.ckpt, "iteration", state.get("iteration"), "unet", type(unet).__name__, flush=True)
 model.to("cuda").eval()
+if a.singleton_mask:
+    _set = unet.set_xcond
+
+    def set_xcond_masked(x_cond):          # each clip through the condition transformer alone
+        parts = []
+        for i in range(x_cond.shape[0]):
+            _set(x_cond[i:i + 1])
+            parts.append(unet.x_cond)
+        unet.x_cond = torch.cat(parts)
+    unet.set_xcond = set_xcond_masked
 
 items = json.load(open(a.clips_from))["test"]
 if a.limit:
@@ -109,6 +122,7 @@ with torch.no_grad():
         print(f"[{bi + len(chunk)}/{len(items)}] batch done in {time.time() - t0:.0f}s", flush=True)
 
 json.dump({"test": items, "note": f"{a.exp_path} {a.ckpt} iteration {state.get('iteration')}, "
-           f"batched sampling (batch {a.batch}, seed {a.sample_seed}), stage 1 per clip"},
+           f"batched sampling (batch {a.batch}, seed {a.sample_seed}), stage 1 per clip, "
+           f"denoiser batch-1 mask {'on' if a.singleton_mask else 'off'}"},
           open(f"{a.out}/splits.json", "w"), indent=1)
 print("saved", len(items), "clips to", a.out)
