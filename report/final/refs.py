@@ -17,7 +17,7 @@ REFS = {
     "ddim": "J. Song, C. Meng, and S. Ermon, “Denoising diffusion implicit models,” in *Proc. ICLR*, 2021.",
     "dpmpp": "C. Lu, Y. Zhou, F. Bao, J. Chen, C. Li, and J. Zhu, “DPM-Solver++: Fast solver for guided sampling of diffusion probabilistic models,” "
              "*Mach. Intell. Res.*, vol. 22, pp. 730–751, 2025.",
-    "theis2016": "L. Theis, A. van den Oord, and M. Bethge, “A note on the evaluation of generative models,” in *Proc. Int. Conf. Learn. Represent. (ICLR)*, 2016.",
+    "theis2016": "L. Theis, A. van den Oord, and M. Bethge, “A note on the evaluation of generative models,” in *Proc. Int. Conf. Learn. Represent. (ICLR)*, 2016, arXiv:1511.01844.",
     "nichol2021": "A. Q. Nichol and P. Dhariwal, “Improved denoising diffusion probabilistic models,” in *Proc. Int. Conf. Mach. Learn. (ICML)*, PMLR 139, 2021, pp. 8162–8171.",
     "lin2024": "S. Lin, B. Liu, J. Li, and X. Yang, “Common diffusion noise schedules and sample steps are flawed,” in *Proc. IEEE/CVF Winter Conf. "
                "Appl. Comput. Vis. (WACV)*, 2024.",
