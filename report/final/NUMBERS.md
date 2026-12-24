@@ -25,3 +25,4 @@
 - VI-B retrained on B: wrist/REPORT_NOTES.md §7.6 (final_early2 24 Dec 19:09) + wrist thread message 24 Dec 18:11Z
 - VI-F S2C sampling: results_sampling/FINDINGS.md §4 (H100 run 63337245_0, eval 63354165)
 - Discussion seen/unseen uploaders: eval_speed/results_final/uploader_split.md (early eval 2, 24 Dec)
+- Discussion new wrists vs S2C by uploader group: eval_speed/results_final/uploader_split.md, uploader_split_vs_s2c.md
