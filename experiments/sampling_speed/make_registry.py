@@ -15,9 +15,26 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--root", default=os.path.join(os.environ.get("VSC_SCRATCH", "."), "speed"))
 ap.add_argument("--base", default=str(HERE.parent / "unified_eval" / "models_wice.json"))
 ap.add_argument("--out", default=str(HERE.parent / "unified_eval" / "models_speed.json"))
+ap.add_argument("--reference", default=os.path.join(os.environ.get("VSC_SCRATCH", "."), "m2_seed_preds",
+                                                    "dec_cross_it14000_batched_nomask"),
+                help="finished 1000-step predictions of the same HCAA checkpoint, used as the official reference "
+                     "when the speed root has no official run (timing from timing/hcaa_official_official_1000_s0__*.json)")
 a = ap.parse_args()
 reg = json.loads(Path(a.base).read_text())
 MODEL = {"hcaa": "Model 2 + HCAA (Dec ckpt, no mask)", "s2c": "S2C pretrained"}
+
+
+def timing_of(tag, tm):
+    """Seconds per clip: from the run itself (run_fast.py), else from fast_batched.py timing files (GPU first)."""
+    if tm.get("median_sample_s") is not None:
+        return tm
+    for dv in ("gpu", "cpu"):
+        f = Path(a.root) / "timing" / f"{tag}__{dv}.json"
+        if f.exists():
+            return {**tm, **{k: v for k, v in json.loads(f.read_text()).items() if k != "clips"}}
+    return tm
+
+
 new = []
 for t in sorted(Path(a.root).glob("*/timing.json")):
     d = t.parent
@@ -25,7 +42,7 @@ for t in sorted(Path(a.root).glob("*/timing.json")):
     if n < 197:
         print("incomplete", d.name, n)
         continue
-    tm = json.loads(t.read_text())
+    tm = timing_of(d.name, json.loads(t.read_text()))
     fam = d.name.split("_")[0]
     s = tm["steps"]
     cfg = f"{MODEL[fam]} @ {tm['sampler']}-{tm['spacing']}-{s}" + (f"-{tm['amp']}" if tm["amp"] != "none" else "")
@@ -34,9 +51,19 @@ for t in sorted(Path(a.root).glob("*/timing.json")):
                 "spacing": tm["spacing"], "steps": s, "amp": tm["amp"],
                 "sec_per_clip": tm.get("median_sample_s"), "loop_sec_per_clip": tm.get("median_loop_s"),
                 "gpu": tm.get("gpu")})
+ref = Path(a.reference)
+if not any(m["sampler"] == "official" and m["model"] == MODEL["hcaa"] for m in new) and ref.is_dir() \
+        and len(list(ref.glob("*_s2c.npz"))) >= 197:
+    tm = timing_of("hcaa_official_official_1000_s0", {})
+    cfg = f"{MODEL['hcaa']} @ official-official-1000"
+    new.append({"name": f"{cfg} (batched run)", "config": cfg, "dir": str(ref), "run": 0, "sample_seed": 0,
+                "model": MODEL["hcaa"], "sampler": "official", "spacing": "official", "steps": 1000, "amp": "none",
+                "sec_per_clip": tm.get("median_sample_s"), "loop_sec_per_clip": tm.get("median_loop_s"),
+                "gpu": tm.get("gpu")})
 names = {m["name"] for m in reg["models"]}
 reg["models"] += [m for m in new if m["name"] not in names]
 Path(a.out).write_text(json.dumps(reg, indent=1, ensure_ascii=False))
 print(len(new), "sampling runs ->", a.out)
 for m in new:
-    print(f"  {m['config']:60s} seed {m['sample_seed']}  {m['sec_per_clip']:.2f} s/clip  ({m['gpu']})")
+    sec = f"{m['sec_per_clip']:.2f} s/clip" if m["sec_per_clip"] is not None else "no timing yet"
+    print(f"  {m['config']:60s} seed {m['sample_seed']}  {sec}  ({m['gpu']})")

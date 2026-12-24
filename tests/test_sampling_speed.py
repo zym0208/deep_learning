@@ -163,3 +163,93 @@ def test_run_fast_patch_on_tiny_model():
         assert (outs["ddim"] - outs["dpmpp2m"]).abs().max() < 0.5    # same x_T, both deterministic ODE solvers
     finally:
         cls.p_sample_loop, cls.sample = saved
+
+
+# ------------------------------------------------------------------ fast_batched.py end to end
+FAKE_POSE = '''
+import numpy as np
+class PianoPose:
+    def __init__(self, args, phase):
+        self.file_list = [(None, None, f"clip{i}") for i in range(7)]
+    def __getitem__(self, i, flag=True):
+        rng = np.random.default_rng(i)
+        right = rng.normal(size=(120, 52)).astype("float32"); right[:, 0] = 1
+        left = rng.normal(size=(120, 52)).astype("float32"); left[:, 0] = 1
+        return dict(audio=rng.normal(size=(120, 4)).astype("float32"), right=right, left=left), None
+'''
+FAKE_POSI = '''
+import torch
+class Piano2Posi(torch.nn.Module):
+    def __init__(self, args):
+        super().__init__()
+        self.lin = torch.nn.Linear(4, 32)
+    def forward(self, audio, n, return_hidden=True):
+        h = self.lin(audio[:, :n])
+        return torch.tanh(h[..., :6]), h
+'''
+MAMBA_SITE = 'import types, sys\nsys.modules.setdefault("mamba_ssm", types.SimpleNamespace(Mamba=None))\n'
+
+
+@needs_pm
+def test_fast_batched_end_to_end(tmp_path):
+    import json
+    import subprocess
+    import numpy as np
+    work = tmp_path / "pm"
+    (work / "datasets").mkdir(parents=True)
+    (work / "models").mkdir()
+    (work / "datasets" / "PianoPose.py").write_text(FAKE_POSE)
+    (work / "models" / "piano2posi.py").write_text(FAKE_POSI)
+    for f in ("denoise_diffusion.py", "utils.py"):
+        (work / "models" / f).symlink_to(Path(ROOT, "models", f))
+    exp = tmp_path / "exp"
+    exp.mkdir()
+    (exp / "args.txt").write_text(json.dumps(dict(unet_dim=16, bs_dim=96, xyz_guide=True, train_sec=4, timesteps=50,
+                                                  encoder_type="transformer", num_layer=1, hidden_type="audio_f")))
+    (exp / "args_posi.txt").write_text(json.dumps(dict(wav2vec_path="hubert-base")))
+    # build the tiny model once to write a checkpoint with matching keys
+    sys.path.insert(0, str(work))
+    dd = _pm()
+    sys.modules.pop("models.piano2posi", None)
+    unet = dd.Unet1D(dim=16, dim_mults=(1, 2, 4, 8), channels=96, condition=True, guide=True, guide_dim=6,
+                     condition_dim=768, encoder_type="transformer", num_layer=1)
+
+    class P(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.lin = torch.nn.Linear(4, 768)          # condition_dim 768 ("base" in wav2vec_path)
+    torch.manual_seed(0)
+    m = dd.GaussianDiffusion1D_piano2pose(unet, P(), seq_length=120, timesteps=50, objective="pred_v")
+    torch.save({"state_dict": m.state_dict()}, exp / "piano2pose-iter=5-x.ckpt")
+    (work / "models" / "piano2posi.py").write_text(FAKE_POSI.replace("Linear(4, 32)", "Linear(4, 768)"))
+    clips = tmp_path / "splits.json"
+    clips.write_text(json.dumps({"test": [{"clip": f"clip{i}"} for i in range(7)]}))
+    grid = tmp_path / "grid.txt"
+    grid.write_text("2 dpmpp2m 5 logsnr 0 none\n2 ddim 5 official 0 none\n2 dpmpp2m 5 logsnr 0 bf16\n3 official 1000 official 0 none\n")
+    (work / "sitecustomize.py").write_text(MAMBA_SITE)
+    env = {**os.environ, "PYTHONPATH": f"{work}:{ROOT}"}
+    out = tmp_path / "speed"
+    base = [sys.executable, str(HERE / "fast_batched.py"), "--exp_path", str(exp), "--ckpt", "piano2pose-iter=5-*.ckpt",
+            "--data_root", "x", "--grid", str(grid), "--outroot", str(out), "--clips_from", str(clips), "--device", "cpu"]
+    r = subprocess.run(base + ["--tasks", "2", "--mode", "quality", "--batch", "3"], cwd=work, env=env,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    assert "skip (mixed precision" in r.stdout
+    for tag in ("hcaa_dpmpp2m_logsnr_5_s0", "hcaa_ddim_official_5_s0"):
+        files = sorted((out / tag).glob("*_s2c.npz"))
+        assert len(files) == 7 and (out / tag / "timing.json").exists()
+        d = np.load(files[0])
+        assert d["right_pose"].shape == (120, 48) and np.isfinite(d["right_pose"]).all()
+    a = np.load(out / "hcaa_dpmpp2m_logsnr_5_s0" / "clip3_s2c.npz")["right_pose"]
+    # same clip, same x_T, batch 2 instead of 3 -> same sample (batch size must not change the noise; batch 1
+    # would differ here only because of the batch-1 mask, which run_variant --no_singleton_mask removes)
+    r = subprocess.run(base + ["--tasks", "2", "--mode", "quality", "--batch", "2", "--outroot", str(tmp_path / "b1")],
+                       cwd=work, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    b = np.load(tmp_path / "b1" / "hcaa_dpmpp2m_logsnr_5_s0" / "clip3_s2c.npz")["right_pose"]
+    assert np.abs(a - b).max() < 1e-3
+    r = subprocess.run(base + ["--tasks", "2,3", "--mode", "timing", "--timing_clips", "3"], cwd=work, env=env,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    t = json.loads((out / "timing" / "hcaa_official_official_1000_s0__cpu.json").read_text())
+    assert t["mean_nfe"] == 50 and len(t["clips"]) == 3 and t["median_sample_s"] > 0   # T=50 in the tiny model

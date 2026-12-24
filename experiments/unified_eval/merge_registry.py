@@ -45,8 +45,9 @@ for f in files:
         frag = {"models": [frag]}
     for m in frag.get("models", []):
         key = (str(Path(m["dir"])), m.get("suffix", "_s2c.npz"))
-        other = next((n for n, x in models.items() if n != m["name"] and
+        other = next((n for n, x in models.items() if n != m["name"] and "sampler" not in x and
                       (str(Path(x["dir"])), x.get("suffix", "_s2c.npz")) == key), None)
+        # (a sampling-study entry may share its folder with a normal entry: the 1000-step reference)
         if other:                                   # same predictions listed twice: keep the first name
             print(f"  duplicate of {other!r}, skipped: {m['name']!r} ({m['dir']})")
             continue
