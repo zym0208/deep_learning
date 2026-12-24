@@ -16,3 +16,4 @@
 - VI-F paired differences vs 1000-step reference: /mnt/project-files/eval_speed/results_sampling/paired_vs_1000.md
 - VI-F spread split at 2 Hz + Self confirmation + measured CPU times: results_sampling/spread_ratios.md, FINDINGS.md §1b
 - VI-D S2C mask, VI-E H1/H4/H7: /mnt/project-files/s2c_finetune/REPORT_NOTES.md (A final, 24 Dec 11:05)
+- VI-E H5: REPORT_NOTES.md row H5 (final 24 Dec 11:38)
