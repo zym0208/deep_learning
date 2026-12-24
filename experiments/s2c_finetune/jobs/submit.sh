@@ -55,6 +55,9 @@ C4) # only the audio-condition encoder (75M of 768M parameters)
   sub s2cC4 02:30:00 "$FT --out $OUT/runs/C4_cond --bs 16 --lr 1e-5 --ema 0.999 --scope cond" $OUT/runs/C4_cond ;;
 C5) # C2 with the position predictor in eval mode while computing conditions
   sub s2cC5 02:30:00 "$FT --out $OUT/runs/C5_posieval --bs 16 --lr 5e-6 --ema 0.999 --posi_eval 1" $OUT/runs/C5_posieval ;;
+C2S) # single short run if GPU time is scarce: C2 recipe, 1,500 steps (cosine over 1,500), full validation every 250,
+     # sampling validation + the December validation (2 repeats) at steps 0/500/1000/1500 -> answers H2 and H3 in one run
+  sub s2cC2S 01:30:00 "python finetune.py $COMMON --pretrained_dir $PRE --iters 1500 --val_every 250 --sample_every 500 $TL --out $OUT/runs/C2S_bs16 --bs 16 --lr 5e-6 --ema 0.999 --legacy_val_batches 4 --legacy_val_repeats 2" $OUT/runs/C2S_bs16 ;;
 C) for c in C1 C2 C3 C4 C5; do bash "$0" $c; done ;;
 TEST) # runs after the C jobs (DEPS="id:id:..."; afterany so one failed run does not block it).
   # Chooses the run on VALIDATION inside the job, predicts the 197 test clips (3 seeds), also with
