@@ -321,11 +321,11 @@ def main():
     sp = [n for n in systems if systems[n]["meta"].get("steps")]
     if sp:
         md.append("\n## Sampling steps: quality against time\n")
-        md.append("Seconds per 8-s clip: median over clips of the whole model.sample call (stage 1 + denoising), warm GPU, "
-                  "CUDA-synchronised; GPU named per row. Δ columns: paired difference to the same model's 1000-step official "
+        md.append("Seconds per 8-s clip: median over clips of stage 1 + denoising at batch 1 (first clip = warm-up excluded), "
+                  "synchronised; device named per row. Finger speed and jerk: pooled model ÷ video ratios (1 = as much as the video). Δ columns: paired difference to the same model's 1000-step official "
                   "sampler (95% clip-bootstrap interval). Configs with several sampling seeds are averaged per clip.\n")
-        head = ["Model", "Sampler", "Spacing", "Steps", "s / clip", "GPU", "Rotation (°)", "Δ rot.", "MPJPE-RR (mm)", "FGD (paper)",
-                "Finger speed ÷ video", "Key hit (%)", "Timing lift (pp)", "Δ lift"]
+        head = ["Model", "Sampler", "Spacing", "Steps", "s / clip", "Device", "Rotation (°)", "Δ rot.", "MPJPE-RR (mm)", "FGD (paper)",
+                "Finger speed ÷ video", "Jerk ÷ video", "Key hit (%)", "Timing lift (pp)", "Δ lift"]
         md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
         cfgs = {}
         for n in sp:
@@ -354,6 +354,9 @@ def main():
             xp, w = per_clip(cn, "right", "finger_speed_degs_pred")
             xg, _ = per_clip(cn, "right", "finger_speed_degs_gt")
             vals.append(fmt(wmean(xp, w) / wmean(xg, w), d=2))
+            jp, w = per_clip(cn, "right", "jerk_pred")
+            jg, _ = per_clip(cn, "right", "jerk_gt")
+            vals.append(fmt(wmean(jp, w) / wmean(jg, w), d=2))
             if has_keys(cn) and kidx is not None:
                 vals.append(fmt(*ci(key_clip(cn) * 100, None, kidx), d=1))
                 vals.append(fmt(*ci(lift(cn), None, kidx), d=1))

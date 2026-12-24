@@ -1,0 +1,9 @@
+# task  sampler  steps  spacing   sample_seed  amp
+# Confirmation on a second checkpoint (December Self, iter 8000), fixed after the HCAA results of 24 Dec:
+# does the stochastic vs deterministic difference (jitter) and the respaced-DDPM result carry over?
+4  ddpm     100  official 0 none
+4  ddpm     250  official 0 none
+4  ddim     25   official 0 none
+4  ddim     100  official 0 none
+4  dpmpp2m  15   logsnr   0 none
+4  dpmpp2m  25   uniform  0 none

@@ -21,7 +21,9 @@ ap.add_argument("--reference", default=os.path.join(os.environ.get("VSC_SCRATCH"
                      "when the speed root has no official run (timing from timing/hcaa_official_official_1000_s0__*.json)")
 a = ap.parse_args()
 reg = json.loads(Path(a.base).read_text())
-MODEL = {"hcaa": "Model 2 + HCAA (Dec ckpt, no mask)", "s2c": "S2C pretrained"}
+MODEL = {"hcaa": "Model 2 + HCAA (Dec ckpt, no mask)", "self": "Model 2 + Self (Dec ckpt, no mask)",
+         "s2c": "S2C pretrained"}
+REFS = {"hcaa": "dec_cross_it14000_batched_nomask", "self": "dec_self_it8000_batched_nomask"}
 
 
 def timing_of(tag, tm):
@@ -51,13 +53,17 @@ for t in sorted(Path(a.root).glob("*/timing.json")):
                 "spacing": tm["spacing"], "steps": s, "amp": tm["amp"],
                 "sec_per_clip": tm.get("median_sample_s"), "loop_sec_per_clip": tm.get("median_loop_s"),
                 "gpu": tm.get("gpu")})
-ref = Path(a.reference)
-if not any(m["sampler"] == "official" and m["model"] == MODEL["hcaa"] for m in new) and ref.is_dir() \
-        and len(list(ref.glob("*_s2c.npz"))) >= 197:
-    tm = timing_of("hcaa_official_official_1000_s0", {})
-    cfg = f"{MODEL['hcaa']} @ official-official-1000"
+for fam, folder in REFS.items():
+    ref = Path(a.reference) if fam == "hcaa" else Path(a.reference).parent / folder
+    if any(m["sampler"] == "official" and m["model"] == MODEL[fam] for m in new) or not ref.is_dir() \
+            or len(list(ref.glob("*_s2c.npz"))) < 197:
+        continue
+    if not any(m["model"] == MODEL[fam] for m in new):        # no sampling runs for this model
+        continue
+    tm = timing_of(f"{fam}_official_official_1000_s0", {})
+    cfg = f"{MODEL[fam]} @ official-official-1000"
     new.append({"name": f"{cfg} (batched run)", "config": cfg, "dir": str(ref), "run": 0, "sample_seed": 0,
-                "model": MODEL["hcaa"], "sampler": "official", "spacing": "official", "steps": 1000, "amp": "none",
+                "model": MODEL[fam], "sampler": "official", "spacing": "official", "steps": 1000, "amp": "none",
                 "sec_per_clip": tm.get("median_sample_s"), "loop_sec_per_clip": tm.get("median_loop_s"),
                 "gpu": tm.get("gpu")})
 names = {m["name"] for m in reg["models"]}

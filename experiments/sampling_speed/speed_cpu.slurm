@@ -22,15 +22,20 @@ EXP=${EXP:-$VSC_SCRATCH/m2_logs/m2_hcaa}
 DATA=${DATA:-/scratch/leuven/395/vsc39592/pianomotion_8020}
 OUTROOT=${OUTROOT:-$VSC_SCRATCH/speed}
 TASKS=${TASKS:-2,3}
+VARIANT=${VARIANT:-cross}            # Self confirmation: VARIANT=self EXP=$VSC_SCRATCH/m2_logs/m2_selfattn ITER=8000
+ITER=${ITER:-14000}                  #   PREFIX=self GRID=grid_confirm.txt TASKS=4 TIMING_TASKS=4
+PREFIX=${PREFIX:-hcaa}
+GRID=${GRID:-grid_hcaa.txt}
+TIMING_TASKS=${TIMING_TASKS:-0,2}
 module load cluster/wice/batch PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-36} MKL_NUM_THREADS=${SLURM_CPUS_PER_TASK:-36}
 cd "$PM10M"
-RUN="python -u $REPO/model2/run_variant.py --variant cross --no_singleton_mask $HERE/fast_batched.py
-     --exp_path $EXP --ckpt piano2pose-iter=14000-*.ckpt --data_root $DATA --outroot $OUTROOT --device cpu
-     --threads ${SLURM_CPUS_PER_TASK:-36} --grid $HERE/grid_hcaa.txt"
+RUN="python -u $REPO/model2/run_variant.py --variant $VARIANT --no_singleton_mask $HERE/fast_batched.py
+     --exp_path $EXP --ckpt piano2pose-iter=$ITER-*.ckpt --data_root $DATA --outroot $OUTROOT --device cpu
+     --threads ${SLURM_CPUS_PER_TASK:-36} --grid $HERE/$GRID --prefix $PREFIX"
 echo "=== quality, tasks $TASKS ($(date +%H:%M))"
 $RUN --mode quality --tasks "$TASKS" --batch 40
 echo "=== CPU timing ($(date +%H:%M))"
-$RUN --mode timing --tasks 0,2 --timing_clips 4 || echo "CPU timing failed (quality runs are kept)"
+$RUN --mode timing --tasks "$TIMING_TASKS" --timing_clips 4 || echo "CPU timing failed (quality runs are kept)"
 ls "$OUTROOT"; ls "$OUTROOT/timing" || true
