@@ -1,0 +1,127 @@
+{
+ "about": "HCAA thread seeded runs, best-validation checkpoint (same training runs as the step-19999 entries). Folders that don't exist or are incomplete are skipped by evaluate.py. Copy into $VSC_SCRATCH/ueval/registry.d/.",
+ "models": [
+  {
+   "name": "Model 2 seed 1 (best val)",
+   "config": "Model 2 (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s1_best_nomask",
+   "run": 1,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 seed 2 (best val)",
+   "config": "Model 2 (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s2_best_nomask",
+   "run": 2,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 seed 3 (best val)",
+   "config": "Model 2 (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/baseline_s3_best_nomask",
+   "run": 3,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + Self control seed 1 (best val)",
+   "config": "Model 2 + Self control (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s1_best_nomask",
+   "run": 1,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + Self control seed 2 (best val)",
+   "config": "Model 2 + Self control (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s2_best_nomask",
+   "run": 2,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + Self control seed 3 (best val)",
+   "config": "Model 2 + Self control (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/self_s3_best_nomask",
+   "run": 3,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 1 (best val)",
+   "config": "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s1_best_nomask",
+   "run": 1,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 2 (best val)",
+   "config": "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s2_best_nomask",
+   "run": 2,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + HCAA cross seed 3 (best val)",
+   "config": "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/cross_s3_best_nomask",
+   "run": 3,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 1 (best val)",
+   "config": "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s1_best_nomask",
+   "run": 1,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 2 (best val)",
+   "config": "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s2_best_nomask",
+   "run": 2,
+   "sample_seed": 0
+  },
+  {
+   "name": "Model 2 + gated HCAA seed 3 (best val)",
+   "config": "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/gated_s3_best_nomask",
+   "run": 3,
+   "sample_seed": 0
+  }
+ ],
+ "comparisons": [
+  [
+   "Model 2 (seeded, best-val checkpoint)",
+   "Model 2 (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + Self control (seeded, best-val checkpoint)",
+   "Model 2 + Self control (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "Model 2 + HCAA cross (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "Model 2 + gated HCAA (seeded, step 19999)"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "Model 2 + Self control (seeded, best-val checkpoint)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "Model 2 + Self control (seeded, best-val checkpoint)"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, best-val checkpoint)",
+   "Model 2 (seeded, best-val checkpoint)"
+  ],
+  [
+   "Model 2 + Self control (seeded, best-val checkpoint)",
+   "Model 2 (seeded, best-val checkpoint)"
+  ],
+  [
+   "Model 2 + gated HCAA (seeded, best-val checkpoint)",
+   "Model 2 (seeded, best-val checkpoint)"
+  ]
+ ]
+}
