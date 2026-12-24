@@ -14,6 +14,7 @@ module load cluster/wice/${SLURM_JOB_PARTITION%%_debug} 2>/dev/null
 module load PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 export OMP_NUM_THREADS=4
+export USE_HUB_KERNELS=NO   # transformers 5.x: no runtime kernel download from the Hub (HTTP 429 killed B1)
 echo "== $SLURM_JOB_NAME job $SLURM_JOB_ID on $SLURM_JOB_PARTITION $(hostname) $(date)"
 echo "== git $(git rev-parse --short HEAD)"
 echo "== CMD: $CMD"
