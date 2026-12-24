@@ -1,15 +1,63 @@
 {
- "about": "HCAA thread check_mask.slurm: December checkpoints, same seeded noise, batched sampler, batch-1 causal mask on vs off, all 197 clips. Copy into $VSC_SCRATCH/ueval/registry.d/.",
+ "about": "HCAA thread check_mask.slurm: December checkpoints, same seeded noise, batched sampler, batch-1 causal mask on vs off, all 197 clips. Copy into $VSC_SCRATCH/ueval/registry.d/. Extra comparisons: sampling noise only (Dec run vs Dec ckpt re-sampled), training run/checkpoint (seeded vs Dec ckpt).",
  "models": [
-  {"name": "HCAA Dec ckpt, mask",     "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_mask"},
-  {"name": "HCAA Dec ckpt, no mask",  "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_nomask"},
-  {"name": "Self Dec ckpt, mask",     "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_mask"},
-  {"name": "Self Dec ckpt, no mask",  "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_nomask"}
+  {
+   "name": "HCAA Dec ckpt, mask",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_mask"
+  },
+  {
+   "name": "HCAA Dec ckpt, no mask",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_nomask"
+  },
+  {
+   "name": "Self Dec ckpt, mask",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_mask"
+  },
+  {
+   "name": "Self Dec ckpt, no mask",
+   "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_nomask"
+  }
  ],
  "comparisons": [
-  ["HCAA Dec ckpt, no mask", "HCAA Dec ckpt, mask"],
-  ["Self Dec ckpt, no mask", "Self Dec ckpt, mask"],
-  ["HCAA Dec ckpt, mask", "Self Dec ckpt, mask"],
-  ["HCAA Dec ckpt, no mask", "Self Dec ckpt, no mask"]
+  [
+   "HCAA Dec ckpt, no mask",
+   "HCAA Dec ckpt, mask"
+  ],
+  [
+   "Self Dec ckpt, no mask",
+   "Self Dec ckpt, mask"
+  ],
+  [
+   "HCAA Dec ckpt, mask",
+   "Self Dec ckpt, mask"
+  ],
+  [
+   "HCAA Dec ckpt, no mask",
+   "Self Dec ckpt, no mask"
+  ],
+  [
+   "Model 2 (seeded, step 19999)",
+   "Model 2"
+  ],
+  [
+   "Model 2 + HCAA",
+   "HCAA Dec ckpt, no mask"
+  ],
+  [
+   "Model 2 + Self (control)",
+   "Self Dec ckpt, no mask"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, step 19999)",
+   "HCAA Dec ckpt, no mask"
+  ],
+  [
+   "Model 2 + Self control (seeded, step 19999)",
+   "Self Dec ckpt, no mask"
+  ],
+  [
+   "Model 2 + HCAA cross (seeded, step 19999)",
+   "Model 2 (seeded, step 19999)"
+  ]
  ]
 }
