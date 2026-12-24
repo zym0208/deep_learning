@@ -2,7 +2,8 @@
 
 python select_best.py $OUT/runs            -> markdown table (step 0 vs best fine-tuned step per run)
 python select_best.py $OUT/runs --print_ckpt  -> path of best.pt with the lowest validation rotation error,
-                                                 among FINISHED runs (DONE present) only
+                                                 among FINISHED runs (DONE present) only;
+  env S2C_SELECT_RUNS=C1_dec,C2_bs16 restricts the candidates to these run folders
 """
 import argparse
 import csv
@@ -31,6 +32,9 @@ def main():
     table = []
     for run in sorted(glob.glob(os.path.join(a.runs, '*', 'val_log.csv'))):
         run = os.path.dirname(run)
+        only = [x for x in os.environ.get('S2C_SELECT_RUNS', '').split(',') if x]
+        if only and os.path.basename(run) not in only:      # candidate set fixed before any test result
+            continue
         if not os.path.exists(os.path.join(run, 'ft_args.json')):
             continue
         rows = [r for r in read(run) if r.get(a.metric) not in ('', None)]
