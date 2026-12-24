@@ -55,11 +55,24 @@ def main():
             raise SystemExit('no finished fine-tuning run with best.pt (DONE missing)')
         print(os.path.join(min(ok, key=lambda t: t['best'])['path'], 'best.pt'))
         return
+    print(f'Best fine-tuned checkpoint per run (step > 0; step 0 = released model, never saved as best.pt)\n')
     print(f'| Run | step 0 (released) | best fine-tuned | at step | last | at step | finished |')
     print('|---|---:|---:|---:|---:|---:|---|')
     for t in table:
         print(f"| {t['run']} | {t['step0']:.3f} | {t['best']:.3f} | {t['best_step']} | {t['last']:.3f} | {t['last_step']} | {t['done']} |")
-    json.dump(table, open(os.path.join(a.runs, 'selection.json'), 'w'), indent=1)
+    done = [t for t in table if t['done'] and t['has_ckpt'] and t['step0'] is not None]
+    if done:
+        b = min(done, key=lambda t: t['best'])
+        verdict = 'fine-tuned' if b['best'] < b['step0'] else 'released'
+        print(f"\nValidation verdict ({a.metric}): best fine-tuned checkpoint = {b['run']} step {b['best_step']} "
+              f"({b['best']:.3f}) vs released model at step 0 ({b['step0']:.3f}) -> validation selects the {verdict.upper()} model. "
+              + ('' if verdict == 'fine-tuned' else 'TEST still predicts this best fine-tuned checkpoint, as a confirmatory test of the strongest fine-tuned candidate.'))
+        for t in done:
+            t['beats_step0'] = t['best'] < t['step0']
+        json.dump({'runs': table, 'selected_run': b['run'], 'selected_step': b['best_step'], 'validation_selects': verdict},
+                  open(os.path.join(a.runs, 'selection.json'), 'w'), indent=1)
+        return
+    json.dump({'runs': table}, open(os.path.join(a.runs, 'selection.json'), 'w'), indent=1)
 
 
 if __name__ == '__main__':
