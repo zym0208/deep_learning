@@ -27,7 +27,7 @@ NAME=${VARIANT}_s${SEED}
 
 set -eo pipefail
 cd "$PM10M"
-module load cluster/wice/gpu_h100 PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
+module load cluster/wice/${GPUMOD:-gpu_h100} PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 mkdir -p "$LOGDIR"
 if [ -f "$LOGDIR/$NAME/final_state.pt" ]; then echo "$NAME already finished"; exit 0; fi

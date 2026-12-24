@@ -33,7 +33,7 @@ L=$LOGDIR/$NAME
 
 set -eo pipefail
 cd "$PM10M"
-module load cluster/wice/gpu_h100 PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
+module load cluster/wice/${GPUMOD:-gpu_h100} PyTorch-bundle/2.9.1-foss-2025a-CUDA-12.8.0-whl
 export PYTHONPATH=$HOME/.local/lib/python3.13/site-packages:$PYTHONPATH
 head -1 "$L/variant.txt" | grep -qx "$VARIANT"
 if [ "$CKPT" = final ]; then
