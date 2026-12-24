@@ -23,3 +23,4 @@
 - VI-E H3 (C2-C4 validation curves, pose stats): s2c_finetune/REPORT_NOTES.md row H3, SECTION_DRAFT.md (24 Dec 16:50)
 - VI-E C1 and H2 legacy-val noise: SECTION_DRAFT.md / REPORT_NOTES.md (24 Dec 16:56), figs fig_s2c_finetune_curves.png
 - VI-B retrained on B: wrist/REPORT_NOTES.md §7.6 (final_early2 24 Dec 19:09) + wrist thread message 24 Dec 18:11Z
+- VI-F S2C sampling: results_sampling/FINDINGS.md §4 (H100 run 63337245_0, eval 63354165)
