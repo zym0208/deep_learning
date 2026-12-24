@@ -21,3 +21,4 @@
 - VI-C Self seed1 finger speed 0.93x / jerk 1.25x: /mnt/project-files/eval_speed/results_interim1/FINDINGS.md item 5
 - VI-C accuracy/key hit/lift over seeds: /mnt/project-files/eval_speed/results_final/FINDINGS.md (interim final, job 63344228)
 - VI-E H3 (C2-C4 validation curves, pose stats): s2c_finetune/REPORT_NOTES.md row H3, SECTION_DRAFT.md (24 Dec 16:50)
+- VI-E C1 and H2 legacy-val noise: SECTION_DRAFT.md / REPORT_NOTES.md (24 Dec 16:56), figs fig_s2c_finetune_curves.png
