@@ -5,3 +5,5 @@
 0  ddim     25   official 0 none
 0  ddim     10   official 0 none
 1  official 1000 official 1 none
+2  ddpm     100  official 0 none
+2  ddpm     250  official 0 none
