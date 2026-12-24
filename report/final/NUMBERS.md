@@ -20,3 +20,4 @@
 - VI-C seeded study (seeds 1+2): /mnt/project-files/hcaa/seed_contrasts_s12.md, HCAA_methods_and_findings.md §6.5, fig_hcaa_seeds_s12.png
 - VI-C Self seed1 finger speed 0.93x / jerk 1.25x: /mnt/project-files/eval_speed/results_interim1/FINDINGS.md item 5
 - VI-C accuracy/key hit/lift over seeds: /mnt/project-files/eval_speed/results_final/FINDINGS.md (interim final, job 63344228)
+- VI-E H3 (C2-C4 validation curves, pose stats): s2c_finetune/REPORT_NOTES.md row H3, SECTION_DRAFT.md (24 Dec 16:50)
