@@ -1,6 +1,7 @@
 """Pick stage 1 runs for stage 2 from the VALIDATION split only (no test data involved).
 
-Candidates: finished runs that Piano2Posi can load (no pitch input). Every candidate is predicted
+Candidates: finished runs stage 2 can load: HuBERT only, or HuBERT + CQT (through posi_cqt.py).
+The CQT runs are scored on the same validation clips (all have audio, so the clip sets match). Every candidate is predicted
 on the first 240 frames of each validation clip exactly as stage 2 calls it (batch size 1, so with
 Piano2Posi's attention mask). Per config (seeds averaged):
   err      = mean over hands of the frame-weighted wrist XY error (cm)
@@ -35,7 +36,7 @@ a = ap.parse_args()
 out = Path(a.out)
 out.mkdir(parents=True, exist_ok=True)
 dev = "cuda" if torch.cuda.is_available() else "cpu"
-va = Split(a.cache, "valid")
+splits = {}
 
 rows = []
 for ck in sorted(Path(a.runs).glob("*/last.pt")):
@@ -44,8 +45,12 @@ for ck in sorted(Path(a.runs).glob("*/last.pt")):
         continue
     m = torch.load(ck, map_location="cpu", weights_only=False)
     cfg = m["cfg"]
-    if cfg.get("extra") or cfg.get("no_audio") or cfg.get("iters", 1) == 0:
+    if cfg.get("extra") not in (None, "cqt") or cfg.get("no_audio") or cfg.get("iters", 1) == 0:
         continue
+    ex = cfg.get("extra")
+    if ex not in splits:
+        splits[ex] = Split(a.cache, "valid", ex)
+    va = splits[ex]
     model = build_model(cfg).to(dev)
     model.load_state_dict(m["state_dict"])
     s = summarise(predict(model, va, dev, mask=None, bs=1), va)

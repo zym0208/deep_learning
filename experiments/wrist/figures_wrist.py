@@ -32,7 +32,7 @@ for k, cfg in enumerate(a.show):
     lab = a.labels[k] if k < len(a.labels) else cfg
     series.append((cfg + "_s0", lab, cols[k % len(cols)]))
 n = min(3, len(z["clips"]))
-fig, axs = plt.subplots(n, 1, figsize=(3.5, 1.35 * n + 0.3), sharex=True)
+fig, axs = plt.subplots(n, 1, figsize=(3.5, 1.35 * n + 0.8), sharex=True)
 axs = np.atleast_1d(axs)
 t = np.arange(z["gt"].shape[1]) / 30
 for i in range(n):
@@ -48,8 +48,9 @@ for i in range(n):
     ax.set_ylabel("x (cm)")
     ax.set_title(str(z["clips"][i]), fontsize=7, loc="left")
 axs[-1].set_xlabel("time (s)")
-axs[0].legend(fontsize=6, ncol=2, frameon=False, loc="upper right")
-fig.tight_layout()
+h, l = axs[0].get_legend_handles_labels()
+fig.tight_layout(rect=(0, 0.1, 1, 1))
+fig.legend(h, l, fontsize=6, ncol=3, frameon=False, loc="lower center")
 fig.savefig(O / "fig_wrist_traj.png", dpi=300)
 
 # bars per configuration

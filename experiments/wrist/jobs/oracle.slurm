@@ -16,6 +16,7 @@ set -eo pipefail
 cd $SLURM_SUBMIT_DIR; source env.sh
 W=$SLURM_SUBMIT_DIR/..
 RUN=$(cat $OUT/s2/pick_A.txt); CK=$(sed 's/.*: //' $OUT/s2/selected_$RUN.txt)
+[ -f $OUT/s2/posi_$RUN/CQT ] && export WRIST_CQT=1
 cd $PM10M
 python $W/guide_oracle.py cache_predictions_m2.py --exp_path $OUT/s2/logs/s2_$RUN --ckpt $CK \
   --data_root $DATA --mode test --n_clips 197 --out $OUT/s2/pred_oracle_A 2>&1 | tail -3

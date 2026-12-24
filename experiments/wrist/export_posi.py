@@ -23,12 +23,16 @@ a = ap.parse_args()
 
 mine = torch.load(Path(a.run) / "last.pt", map_location="cpu", weights_only=False)
 cfg = mine["cfg"]
-assert not cfg.get("extra") and not cfg.get("no_audio"), "runs with a pitch input cannot go into Piano2Posi"
+assert cfg.get("extra") in (None, "cqt") and not cfg.get("no_audio"), "only HuBERT or HuBERT+CQT runs can be exported"
+cqt = cfg.get("extra") == "cqt"   # needs posi_cqt.py at load time and the [HuBERT | CQT] feature folder
 ck = a.orig_ckpt or sorted(i for i in os.listdir(a.orig) if ".ckpt" in i)[-1]   # train_diffusion.py's rule
 tpl = torch.load(Path(a.orig) / ck, map_location="cpu", weights_only=False)
 sd = tpl["state_dict"]
 n = 0
 for k, v in mine["state_dict"].items():
+    if cqt and k.startswith("extra_map."):
+        sd[k] = v.clone(); n += 1
+        continue
     assert k in sd and sd[k].shape == v.shape, f"{k} not in the template or wrong shape"
     sd[k] = v.clone()
     n += 1
@@ -40,5 +44,8 @@ shutil.copy(Path(a.orig) / "args.txt", out / "args.txt")
 name = f"piano2posi-iter={cfg['iters']}-val_loss=0.0.ckpt"
 torch.save({"state_dict": sd, "hyper_parameters": tpl.get("hyper_parameters"),
             "wrist_run": str(a.run), "template": ck}, out / name)
-(out / "SOURCE.txt").write_text(f"run {a.run}\ntemplate {a.orig}/{ck}\nreplaced {n} tensors\n")
+(out / "SOURCE.txt").write_text(f"run {a.run}\ntemplate {a.orig}/{ck}\nreplaced {n} tensors\n"
+                                f"input {'hubert+cqt (posi_cqt.py)' if cqt else 'hubert'}\n")
+if cqt:
+    (out / "CQT").write_text("this stage 1 needs posi_cqt.py and the [HuBERT | CQT] feature folder\n")
 print(f"replaced {n} tensors from {a.run} in {ck} -> {out / name}")

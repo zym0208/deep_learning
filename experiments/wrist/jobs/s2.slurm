@@ -31,10 +31,16 @@ echo "stage 1 run: $RUN"
 POSI=$OUT/s2/posi_$RUN; LOGS=$OUT/s2/logs; PRED=$OUT/s2/pred_$RUN
 [ -f $POSI/args.txt ] || python $W/export_posi.py --run $OUT/runs/$RUN --orig $S/m2f_posi_tf4 --out $POSI
 cat $POSI/SOURCE.txt
+WRAP=""; FEATX=$FEAT
+if [ -f $POSI/CQT ]; then           # stage 1 with the CQT input: [HuBERT | CQT] features + posi_cqt.py
+  WRAP="$W/posi_cqt.py"; FEATX=$OUT/feat_cqt
+  test -f $FEATX/DONE || { echo "missing $FEATX (run feat_cqt.slurm first)"; exit 1; }
+fi
+echo "features: $FEATX ${WRAP:+(through posi_cqt.py)}"
 cd $PM10M
 RESUME=""; ls $LOGS/s2_$RUN/*.ckpt >/dev/null 2>&1 && RESUME="--continue_train"
-python $W/../ablation/run_variant.py --variant baseline train_diffusion.py --experiment_name s2_$RUN --logdir $LOGS $RESUME \
-  --data_root $DATA --feat_root $FEAT --freeze_audio --piano2posi_path $POSI \
+python $WRAP $W/../ablation/run_variant.py --variant baseline train_diffusion.py --experiment_name s2_$RUN --logdir $LOGS $RESUME \
+  --data_root $DATA --feat_root $FEATX --freeze_audio --piano2posi_path $POSI \
   --is_random --adjust --train_sec 8 --bs_dim 96 --xyz_guide --unet_dim 256 --encoder_type transformer --num_layer 4 \
   --batch_size 8 --valid_batch_size 4 --lr 5e-5 \
   --iterations 20000 --check_val_every_n_iteration 1000 --save_every_n_iteration 1000
@@ -46,7 +52,7 @@ print(min(fs, key=lambda f: float(f.stem.split('val_loss=')[1])).name)
 PY
 )
 echo "checkpoint (lowest val loss): $CK" | tee $OUT/s2/selected_$RUN.txt
-python cache_predictions_m2.py --exp_path $LOGS/s2_$RUN --ckpt $CK --data_root $DATA \
+python $WRAP cache_predictions_m2.py --exp_path $LOGS/s2_$RUN --ckpt $CK --data_root $DATA \
   --mode test --n_clips 197 --out $PRED 2>&1 | tail -3
 python - $PRED $S/cache_m2_hcaa <<'PY'
 import json, sys

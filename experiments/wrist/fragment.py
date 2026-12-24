@@ -33,7 +33,7 @@ def complete(d):
 
 picks = [(p, (O / "s2" / f"pick_{p}.txt").read_text().strip()) for p in ("A", "B")
          if (O / "s2" / f"pick_{p}.txt").exists()]
-picks += [(r, r) for r in a.wristonly]
+picks += [(r, r) for r in a.wristonly if r not in {run for _, run in picks}]
 for pick, run in picks:
     label = f"pick {pick}" if pick in ("A", "B") else run
     pred = O / "s2" / f"pred_{run}"

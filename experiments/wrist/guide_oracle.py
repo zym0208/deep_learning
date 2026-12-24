@@ -17,6 +17,10 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.getcwd())
+if os.environ.get("WRIST_CQT"):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import posi_cqt
+    posi_cqt.apply()
 import datasets.PianoPose as pp            # noqa: E402
 import models.denoise_diffusion as dd      # noqa: E402
 

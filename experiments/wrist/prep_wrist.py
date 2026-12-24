@@ -66,8 +66,8 @@ def midi_roll(up, video, seq, n):
     return roll
 
 
-def cqt(up, video, seq, n):
-    """(n, 88) log constant-Q magnitudes on 30 fps frames, or None if the audio is missing."""
+def cqt(up, video, seq, n, fps=FPS):
+    """(n, 88) log constant-Q magnitudes at frame times i / fps, or None if the audio is missing."""
     import librosa
     root = Path(A.data_root) / "audio" / up / video
     cands = [root / f"{seq}{e}" for e in (".mp3", ".wav", ".flac", ".m4a")]
@@ -79,7 +79,7 @@ def cqt(up, video, seq, n):
     C = np.abs(librosa.cqt(y, sr=sr, hop_length=hop, fmin=27.5, n_bins=88, bins_per_octave=12))
     D = librosa.amplitude_to_db(C, ref=np.max, top_db=80.0).T          # (frames, 88), -80..0
     D = ((D + 80.0) / 80.0).astype(np.float32)
-    src = np.clip(np.arange(n) / FPS * sr / hop, 0, len(D) - 1)
+    src = np.clip(np.arange(n) / fps * sr / hop, 0, len(D) - 1)
     i0 = np.floor(src).astype(int)
     i1 = np.minimum(i0 + 1, len(D) - 1)
     w = (src - i0)[:, None]
