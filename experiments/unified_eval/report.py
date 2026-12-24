@@ -322,10 +322,10 @@ def main():
     if sp:
         md.append("\n## Sampling steps: quality against time\n")
         md.append("Seconds per 8-s clip: median over clips of stage 1 + denoising at batch 1 (first clip = warm-up excluded), "
-                  "synchronised; device named per row. Finger speed and jerk: pooled model ÷ video ratios (1 = as much as the video). Δ columns: paired difference to the same model's 1000-step official "
+                  "synchronised; device named per row. Finger speed: ratio of means, model ÷ video; jerk: geometric mean of per-clip model ÷ video ratios, as in the amplitude table, with the paired factor to the reference (1 = as much as the video). Δ columns: paired difference to the same model's 1000-step official "
                   "sampler (95% clip-bootstrap interval). Configs with several sampling seeds are averaged per clip.\n")
         head = ["Model", "Sampler", "Spacing", "Steps", "s / clip", "Device", "Rotation (°)", "Δ rot.", "MPJPE-RR (mm)", "FGD (paper)",
-                "Finger speed ÷ video", "Jerk ÷ video", "Key hit (%)", "Timing lift (pp)", "Δ lift"]
+                "Finger speed ÷ video", "Jerk ÷ video (× ref.)", "Key hit (%)", "Timing lift (pp)", "Δ lift"]
         md.append("| " + " | ".join(head) + " |\n|" + "---|" * len(head))
         cfgs = {}
         for n in sp:
@@ -354,9 +354,15 @@ def main():
             xp, w = per_clip(cn, "right", "finger_speed_degs_pred")
             xg, _ = per_clip(cn, "right", "finger_speed_degs_gt")
             vals.append(fmt(wmean(xp, w) / wmean(xg, w), d=2))
-            jp, w = per_clip(cn, "right", "jerk_pred")
-            jg, _ = per_clip(cn, "right", "jerk_gt")
-            vals.append(fmt(wmean(jp, w) / wmean(jg, w), d=2))
+            jx, _ = per_clip(cn, "right", "jerk_ratio")
+            jx = np.log(jx)                       # geometric mean of per-clip ratios, as in the amplitude table
+            jm = float(np.exp(wmean(jx, None)))
+            if ref and ref != cn:
+                jr, _ = per_clip(ref, "right", "jerk_ratio")
+                e, lo, hi, p = paired(jx, np.log(jr), None, idx["right"])
+                vals.append(f"{jm:.2f} (×{np.exp(e):.2f} [{np.exp(lo):.2f}, {np.exp(hi):.2f}])")
+            else:
+                vals.append(f"{jm:.2f}")
             if has_keys(cn) and kidx is not None:
                 vals.append(fmt(*ci(key_clip(cn) * 100, None, kidx), d=1))
                 vals.append(fmt(*ci(lift(cn), None, kidx), d=1))

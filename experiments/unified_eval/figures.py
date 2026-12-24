@@ -5,7 +5,7 @@
   amplitude.png      movement amplitude (model ÷ video) with 95% intervals, wrist SD / wrist speed / finger speed
   wrist_scatter.png  per-clip wrist SD, model against video, for up to three models
   keyhit_tol.png     key-hit rate against tolerance for the main models, the video and the baselines
-  speed.png          sampling study: quality against seconds per clip (if speed runs were evaluated)
+  speed.png          sampling study: quality against network evaluations per clip (if speed runs were evaluated)
 """
 from __future__ import annotations
 
@@ -181,53 +181,63 @@ def main():
         plt.close(fig)
 
     # ---------------------------------------------------------------- sampling speed
+    # x = network evaluations per clip (device-independent; seconds = NFE x time per evaluation)
     sp = []
     for d in (res / "models").iterdir():
         meta = json.loads((d / "meta.json").read_text())
-        if meta.get("steps") and meta.get("sec_per_clip"):
+        if meta.get("steps") and meta.get("sampler") and meta.get("amp", "none") == "none":
             sp.append(meta)
     if sp:
         fams = defaultdict(list)
         for m in sp:
-            if m.get("amp", "none") != "none":
-                continue
             fams[(m["model"], m["sampler"], m["spacing"])].append(m)
-        panels = [("finger_speed_degs_ratio", "Finger speed ÷ video"), ("rot_all_deg", "Rotation error (°)"),
-                  ("key_hit_pct", "Key hit (%)")]
+        STY = {("ddpm", "official"): (C[0], "-", "DDPM, respaced (stochastic)"),
+               ("ddim", "official"): (C[1], "-", "DDIM (deterministic)"),
+               ("ddim", "logsnr"): (C[1], ":", "DDIM, log-SNR grid"),
+               ("dpmpp2m", "logsnr"): (C[2], "-", "DPM-Solver++(2M), log-SNR grid"),
+               ("dpmpp2m", "uniform"): (C[3], "-", "DPM-Solver++(2M), uniform to t=0")}
+        panels = [("rot_all_deg", "Rotation error (°)", (None, 19)), ("jerk_ratio", "Jerk ÷ video", (0, 6.5)),
+                  ("key_hit_pct", "Key hit (%)", (None, None))]
         models = sorted({k[0] for k in fams})
-        fig, axes = plt.subplots(len(models), 3, figsize=(7.6, 2.6 * len(models)), dpi=200, squeeze=False)
+        fig, axes = plt.subplots(len(models), 3, figsize=(7.6, 2.5 * len(models) + 0.6), dpi=200, squeeze=False)
         for i, model in enumerate(models):
-            lines = [k for k in fams if k[0] == model]
-            lines.sort(key=lambda k: (k[1] != "official", k[1], k[2]))
-            for j, (k, title) in enumerate(panels):
+            for j, (k, title, ylim) in enumerate(panels):
                 ax = axes[i, j]
-                ci = 0
-                for key in lines:
+                ref = None
+                for key, ms_ in sorted(fams.items()):
+                    if key[0] != model:
+                        continue
                     pts = []
-                    for m in fams[key]:
+                    for m in ms_:
                         r = S.get((m["config"], "both" if k == "key_hit_pct" else "right", k))
                         if r:
-                            pts.append((m["sec_per_clip"], r["mean"], m["steps"]))
+                            pts.append((m["steps"], r["mean"]))
                     if not pts:
                         continue
                     pts = sorted(set(pts))
-                    xs, ys, st = zip(*pts)
                     if key[1] == "official":
-                        ax.scatter(xs, ys, marker="s", s=28, color=INK, zorder=4, label="official 1000 steps")
+                        ref = pts[0]
                         continue
-                    lab = {"ddpm": "DDPM", "ddim": "DDIM", "dpmpp2m": "DPM-Solver++"}[key[1]] + f" ({key[2]})"
-                    ax.plot(xs, ys, color=C[ci % 4], lw=1.6, marker="o", ms=4, mec="white", label=lab, zorder=3)
-                    if key[1] == "dpmpp2m" and key[2] == "logsnr":
-                        for x_, y_, s_ in pts:
-                            ax.annotate(str(s_), (x_, y_), textcoords="offset points", xytext=(0, 5), fontsize=6,
-                                        ha="center", color=INK2)
-                    ci += 1
+                    col, ls, lab = STY.get(key[1:], (GREY, "-", "/".join(key[1:])))
+                    xs, ys = zip(*pts)
+                    ax.plot(xs, ys, color=col, ls=ls, lw=1.6, marker="o", ms=4, mec="white", label=lab, zorder=3)
+                    if ylim[1] is not None:
+                        for x_, y_ in pts:
+                            if y_ > ylim[1]:
+                                ax.annotate(f"{y_:.1f} ↑", (x_, ylim[1]), textcoords="offset points", xytext=(0, -9),
+                                            fontsize=6, ha="center", color=INK2)
+                if ref:
+                    ax.axhline(ref[1], color=INK, lw=0.8, ls="--", zorder=1)
+                    ax.scatter([ref[0]], [ref[1]], marker="s", s=26, color=INK, zorder=4, label="official, 1000 steps")
                 ax.set_xscale("log")
-                ax.set_title(f"{model}: {title}" if j == 0 else title, fontsize=8, loc="left")
-                ax.set_xlabel("Seconds per 8-s clip (H100)", fontsize=7)
+                ax.set_ylim(*ylim)
+                ax.set_title(title, fontsize=8, loc="left", color=INK)
+                ax.set_xlabel("Network evaluations per clip", fontsize=7)
                 style(ax)
-            axes[i, 0].legend(frameon=False, fontsize=6)
-        fig.tight_layout()
+            axes[i, 0].set_ylabel(model, fontsize=7, color=INK2)
+        h, l = axes[0, 0].get_legend_handles_labels()
+        fig.legend(h, l, loc="lower center", ncol=3, frameon=False, fontsize=6.5)
+        fig.tight_layout(rect=(0, 0.1, 1, 1))
         fig.savefig(out / "speed.png")
         plt.close(fig)
     print("figures ->", out, sorted(p.name for p in out.glob("*.png")))
