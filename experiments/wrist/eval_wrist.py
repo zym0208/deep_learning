@@ -101,7 +101,9 @@ def pitch_track(roll, hand):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wc", required=True, help="prep_wrist.py output (lab_*, midi_*, meta_*)")
-    ap.add_argument("--cache_dir", required=True)
+    ap.add_argument("--test_wc", default=None, help="test cache (prep_wrist.py --phases test); default --wc")
+    ap.add_argument("--pred_name", default="pred_test197.npz")
+    ap.add_argument("--cache_dir", required=True, help="folder with splits.json of the 197 test clips")
     ap.add_argument("--runs", required=True, help="folder with one sub-folder per run (<config>_s<seed>)")
     ap.add_argument("--system", action="append", default=[], help="name=folder with <clip>_s2c.npz")
     ap.add_argument("--ref", default=None, help="system or config the intervals are relative to")
@@ -111,9 +113,10 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     wc = Path(a.wc)
+    twc = Path(a.test_wc or a.wc)
 
-    meta = json.load(open(wc / "meta_test.json"))
-    lab_all = np.load(wc / "lab_test.npy")
+    meta = json.load(open(twc / "meta_test.json"))
+    lab_all = np.load(twc / "lab_test.npy")
     clips = [c[2] for c in meta["clips"]]
     labs = {c: lab_all[meta["offsets"][i]:meta["offsets"][i] + WIN] for i, c in enumerate(clips)}
     order = [it["clip"] for it in test_items(a.cache_dir) if it["clip"] in labs]
@@ -127,7 +130,7 @@ def main():
             if f.exists():
                 z = np.load(f)
                 preds[name][c] = np.concatenate([z["right_trans"][:WIN], z["left_trans"][:WIN]], 1)
-    for rd in sorted(Path(a.runs).glob("*/pred_test.npz")):
+    for rd in sorted(Path(a.runs).glob(f"*/{a.pred_name}")):
         run = rd.parent.name
         z = np.load(rd)
         P = z[a.mode]
@@ -154,10 +157,10 @@ def main():
         preds[name + " flattened"] = {c: np.tile(p.mean(0), (WIN, 1)) for c, p in preds[name].items()}
 
     # pitch-centroid baseline from the MIDI roll (oracle offset), slope fitted on train
-    if (wc / "midi_train.npy").exists() and (wc / "midi_test.npy").exists() and \
+    if (wc / "midi_train.npy").exists() and (twc / "midi_test.npy").exists() and \
             any(json.load(open(wc / "meta_train.json")).get("has_midi", [])):
         mtr = np.load(wc / "midi_train.npy", mmap_mode="r")
-        mte = np.load(wc / "midi_test.npy", mmap_mode="r")
+        mte = np.load(twc / "midi_test.npy", mmap_mode="r")
         mt = json.load(open(wc / "meta_train.json"))
         slopes = {}
         for h, (vc, sl) in HANDS.items():
@@ -176,7 +179,7 @@ def main():
             X, Y = np.concatenate(X), np.concatenate(Y)
             slopes[h] = float((X * Y).sum() / (X * X).sum())
             print(f"pitch slope {h}: {slopes[h] * 1000:.2f} mm per white key, r = {np.corrcoef(X, Y)[0, 1]:.3f}")
-        has = json.load(open(wc / "meta_test.json")).get("has_midi", [])
+        has = meta.get("has_midi", [])
         for i, c in enumerate(clips):
             if c not in order or not (has and has[i]):
                 continue

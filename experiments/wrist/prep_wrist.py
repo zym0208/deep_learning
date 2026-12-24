@@ -143,7 +143,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_root", required=True)
     ap.add_argument("--feat_root", required=True)
-    ap.add_argument("--cache_dir", required=True, help="shared_yumin/cache_8020 (GT + splits.json)")
+    ap.add_argument("--cache_dir", required=True, help="shared_yumin/cache_8020 (<clip>_gt.npz)")
+    ap.add_argument("--splits", default=None, help="splits.json with the 197 test clips "
+                    "(default: <cache_dir>/../cache_m2_hcaa/splits.json, the shared evaluation's list)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--no_pitch", dest="pitch", action="store_false")
@@ -151,6 +153,9 @@ def main():
     A = ap.parse_args()
     out = Path(A.out)
     out.mkdir(parents=True, exist_ok=True)
+    if A.splits is None:
+        A.splits = str(Path(A.cache_dir).parent / "cache_m2_hcaa" / "splits.json")
+    print("test clips from", A.splits, flush=True)
 
     # facts for the log
     tr = split_clips(A.data_root, "train")
@@ -162,7 +167,7 @@ def main():
     for phase in A.phases:
         t0 = time.time()
         if phase == "test":
-            jobs = [("test", it["up"], it["video"], it["clip"]) for it in test_items(A.cache_dir)]
+            jobs = [("test", it["up"], it["video"], it["clip"]) for it in test_items(Path(A.splits).parent)]
         else:
             jobs = [(phase, *c) for c in split_clips(A.data_root, phase)]
         # pass 1: lengths from the .npy headers, so the big arrays can be written as results arrive

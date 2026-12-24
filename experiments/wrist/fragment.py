@@ -39,7 +39,10 @@ for pick in ("A", "B"):
         models.append({"name": name, "config": name, "dir": str(pred), "run": 0, "stage1_run": run})
         comps.append([name, "Model 2"])
     # wrist only: December Model 2 poses + this run's stage 1 track (as stage 2 would receive it)
-    z = np.load(O / "runs" / run / "pred_test.npz")
+    pf = O / "runs" / run / "pred_test197.npz"
+    if not pf.exists():
+        print("no", pf, "- skipping the wrist-only entry"); continue
+    z = np.load(pf)
     P = dict(zip([str(c) for c in z["clips"]], z["deployed"]))
     d = O / "s2" / f"wristonly_{run}"
     d.mkdir(parents=True, exist_ok=True)
