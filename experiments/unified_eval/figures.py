@@ -231,6 +231,9 @@ def main():
                     ax.scatter([ref[0]], [ref[1]], marker="s", s=26, color=INK, zorder=4, label="official, 1000 steps")
                 ax.set_xscale("log")
                 ax.set_xlim(4, 1500)
+                if k == "rot_all_deg":       # rotation axis fitted per model, capped at 19° (higher points annotated)
+                    ys = [y for ln in ax.get_lines() for y in ln.get_ydata()] + ([ref[1]] if ref else [])
+                    ylim = (None, min(ylim[1], max(ys) + 0.4)) if ys else ylim
                 ax.set_ylim(*ylim)
                 ax.set_title(title, fontsize=8, loc="left", color=INK)
                 ax.set_xlabel("Network evaluations per clip", fontsize=7)
