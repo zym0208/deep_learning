@@ -82,11 +82,16 @@ with torch.no_grad():
         guides, conds, gts = [], [], []
         for it in chunk:
             batch, _ = ds.__getitem__(index[it["clip"]], True)
-            audio = torch.as_tensor(batch["audio"]).cuda().unsqueeze(0)
+            audio = torch.as_tensor(batch["audio"])
+            # first train_sec seconds, as cache_predictions_m2.py: cached HuBERT features are
+            # (frames, dim) at 30 fps for the whole clip; raw audio is a 16 kHz waveform
+            audio = audio[:n] if audio.ndim == 2 else audio[:args.train_sec * 16000]
+            audio = audio.cuda().unsqueeze(0)
             rp = torch.as_tensor(batch["right"])[:n]
             lp = torch.as_tensor(batch["left"])[:n]
             assert rp.shape[0] == n, (it["clip"], rp.shape)
             g, c = model.piano2posi(audio, n, return_hidden=True)      # batch 1, as in December
+            assert g.shape[1] == n and c.shape[1] == n, (it["clip"], tuple(audio.shape), g.shape, c.shape)
             guides.append(g.permute(0, 2, 1)); conds.append(c.permute(0, 2, 1)); gts.append((rp, lp))
         guide, cond = torch.cat(guides), torch.cat(conds)
         torch.manual_seed(a.sample_seed * 1000 + bi // a.batch)

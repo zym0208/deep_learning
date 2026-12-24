@@ -208,7 +208,7 @@ def test_predict_batched_runs(tmp_path, monkeypatch):
             self.file_list = [("u", c["video"], c["clip"]) for c in clips]
         def __getitem__(self, i, flag):
             r = np.random.default_rng(i)
-            return {"audio": r.normal(size=(n, 8)).astype(np.float32),
+            return {"audio": r.normal(size=(900 - (i == 3), 8)).astype(np.float32),   # whole clip
                     "right": r.normal(size=(n, 52)).astype(np.float32),
                     "left": r.normal(size=(n, 52)).astype(np.float32)}, None
 
