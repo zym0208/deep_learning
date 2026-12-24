@@ -72,7 +72,7 @@ def main():
         missing = [w for w in want if w not in have]
         assert not missing, f'{len(missing)} clips of {a.clips_json} not selected, e.g. {missing[:3]}'
         clips = [have[w] for w in want]
-    print(f'{len(clips)} clips selected in {time.time() - t0:.0f}s; model: {tag}; mask {a.mask}', flush=True)
+    print(f'{len(clips)} clips selected in {time.time() - t0:.0f}s; model: {tag}; mask {a.mask}; audio norm {C.AUDIO_NORM}', flush=True)
 
     half = args.bs_dim // 2
     scale = torch.tensor(C.S2C_SCALE, device=C.DEV)
@@ -106,11 +106,11 @@ def main():
             print(f'seed {seed}: {i + len(part)}/{len(clips)} clips, batch sampled in {time.time() - t1:.0f}s', flush=True)
         key = 'val' if a.mode == 'valid' else a.mode
         json.dump({key: [dict(clip=c['clip'], up=c['up'], video=c['video'], frames=[0, args.train_sec * 30]) for c in clips],
-                   'note': f'predict.py, model {tag}, mask {a.mask}, posi mask {a.posi_mask}, posi {a.posi_dir}, seed {seed}'},
+                   'note': f'predict.py, model {tag}, audio norm {C.AUDIO_NORM}, mask {a.mask}, posi mask {a.posi_mask}, posi {a.posi_dir}, seed {seed}'},
                   open(f'{out}/splits.json', 'w'), indent=1)
         s = C.weighted_summary(rows)
         summaries[seed] = s
-        json.dump(dict(summary=s, model=tag, mask=a.mask, posi_mask=a.posi_mask, seed=seed, posi_dir=a.posi_dir, per_clip=rows),
+        json.dump(dict(summary=s, model=tag, audio_norm=C.AUDIO_NORM, mask=a.mask, posi_mask=a.posi_mask, seed=seed, posi_dir=a.posi_dir, per_clip=rows),
                   open(f'{out}/summary.json', 'w'), indent=1)
         print('SUMMARY seed', seed, json.dumps(s), flush=True)
 

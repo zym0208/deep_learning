@@ -15,7 +15,7 @@ for sp,n in splits.items():
             def hand():
                 a=np.zeros((T,62)); a[:,0]=(rng.random(T)>0.1); a[:,1:4]=rng.normal(0,0.05,(T,3)); a[:,4:52]=rng.normal(0,0.3,(T,48)); return a.tolist()
             json.dump({'left':hand(),'right':hand(),'fps':30,'adjust':[0,0.01,0.02],'start_frame':0},open(f'{root}/annotation/{up}/{vid}/{seq}.json','w'))
-            sf.write(f'{root}/audio/{up}/{vid}/{seq}.mp3', rng.normal(0,0.1,16000*10).astype('float32'),16000,format='WAV')
+            sf.write(f'{root}/audio/{up}/{vid}/{seq}.mp3', rng.normal(0,0.02+0.3*rng.random(),16000*10).astype('float32'),16000,format='WAV')
     open(f'{root}/{sp}.txt','w').writelines(lines)
 # tiny hubert
 hp=OUT+'/hubert-base-tiny'; os.makedirs(hp,exist_ok=True)

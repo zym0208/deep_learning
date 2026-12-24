@@ -258,6 +258,7 @@ class Validator:
 def main():
     a = get_args()
     os.makedirs(a.out, exist_ok=True)
+    a.audio_norm = C.AUDIO_NORM
     json.dump(vars(a), open(os.path.join(a.out, 'ft_args.json'), 'w'), indent=1)
     torch.manual_seed(a.seed); np.random.seed(a.seed); random.seed(a.seed)
     torch.backends.cuda.matmul.allow_tf32 = True

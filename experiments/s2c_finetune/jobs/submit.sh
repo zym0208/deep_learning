@@ -36,8 +36,9 @@ for g in "$@"; do case $g in
 audit)
   python3 "$FT_DIR/audit_split.py" --ours $DATA --official /scratch/leuven/395/vsc39592/pianomotion \
       --pretrained $S2C/checkpoints/s2c --out $OUT/audit_split.json ;;
-A)
-  sub s2cA1 01:30:00 "$PRED --pretrained_dir $PRE --mask on  --out $OUT/preds/pre_on  && $PRED --pretrained_dir $PRE --mask off --out $OUT/preds/pre_off"
+A)  # A1 starts with a 4-clip diagnostic against the December cache (diag_check.py)
+  DIAG="python diag_check.py --s2c_dir $S2C --pretrained_dir $PRE --data_root $DATA --clips_json $CLIPS --cache $SH/cache_8020 --cache2 $SH/cache_ft_real --n 4"
+  sub s2cA1 01:30:00 "$DIAG; $PRED --pretrained_dir $PRE --mask on  --out $OUT/preds/pre_on  && $PRED --pretrained_dir $PRE --mask off --out $OUT/preds/pre_off"
   sub s2cA2 01:30:00 "$PRED --pretrained_dir $FTREAL --mask on --out $OUT/preds/ftreal_on && $PRED --pretrained_dir $PRE --mask on --posi_mask off --out $OUT/preds/pre_posioff" ;;
 B)
   R=$OUT/runs/posi_head

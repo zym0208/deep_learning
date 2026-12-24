@@ -22,6 +22,39 @@ import torch
 
 S2C_SCALE = (1.5, 1.5, 25.0)        # upstream position scale (guide * scale = metres)
 DEV = os.environ.get('S2C_DEVICE', 'cuda')   # 'cpu' only for smoke tests
+# Audio normalisation before HuBERT. Upstream passes the whole (B, L) batch to Wav2Vec2Processor,
+# which treats it as ONE sample and normalises mean/variance over the entire batch: a clip's
+# features then depend on the other clips in its batch (batch 1 at inference = per clip).
+# 'sample' (default) normalises every clip on its own = upstream batch-1 inference for any batch size;
+# 'batch' keeps the upstream behaviour.
+AUDIO_NORM = os.environ.get('S2C_AUDIO_NORM', 'sample')
+
+
+class PerClipProcessor:
+    """Drop-in for Piano2Posi.processor: zero-mean unit-variance per clip (same formula and epsilon as
+    Wav2Vec2FeatureExtractor.zero_mean_unit_var_norm), returned as (1, B, L) like the upstream call."""
+
+    def __init__(self, orig):
+        self.orig = orig
+        fe = getattr(orig, 'feature_extractor', orig)
+        self.do_normalize = getattr(fe, 'do_normalize', True)
+
+    def __call__(self, audio, sampling_rate=16000, return_tensors='pt', padding='longest', **kw):
+        x = torch.as_tensor(audio).float()
+        if x.dim() == 1:
+            x = x[None]
+        if self.do_normalize:
+            x = (x - x.mean(-1, keepdim=True)) / torch.sqrt(x.var(-1, unbiased=False, keepdim=True) + 1e-7)
+        return argparse.Namespace(input_values=x[None])
+
+
+def set_audio_norm(posi, mode=None):
+    mode = mode or AUDIO_NORM
+    assert mode in ('sample', 'batch'), mode
+    if mode == 'sample' and not isinstance(posi.processor, PerClipProcessor):
+        posi.processor = PerClipProcessor(posi.processor)
+    elif mode == 'batch' and isinstance(posi.processor, PerClipProcessor):
+        posi.processor = posi.processor.orig
 
 
 # ----------------------------------------------------------------------------- import S2C
@@ -98,6 +131,7 @@ def load_pretrained(s2c_dir, pretrained_dir, device=None, posi_dir=None):
         d.load_state_dict(sd)
         if posi_dir:
             load_posi(d.piano2posi, posi_dir, side)
+        set_audio_norm(d.piano2posi)
         d.to(device)
     return diffs['left'], diffs['right'], args, ap
 
