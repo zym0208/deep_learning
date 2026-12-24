@@ -1,0 +1,15 @@
+{
+ "about": "HCAA thread check_mask.slurm: December checkpoints, same seeded noise, batched sampler, batch-1 causal mask on vs off, all 197 clips. Copy into $VSC_SCRATCH/ueval/registry.d/.",
+ "models": [
+  {"name": "HCAA Dec ckpt, mask",     "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_mask"},
+  {"name": "HCAA Dec ckpt, no mask",  "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_cross_it14000_batched_nomask"},
+  {"name": "Self Dec ckpt, mask",     "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_mask"},
+  {"name": "Self Dec ckpt, no mask",  "dir": "/scratch/leuven/394/vsc39484/m2_seed_preds/dec_self_it8000_batched_nomask"}
+ ],
+ "comparisons": [
+  ["HCAA Dec ckpt, no mask", "HCAA Dec ckpt, mask"],
+  ["Self Dec ckpt, no mask", "Self Dec ckpt, mask"],
+  ["HCAA Dec ckpt, mask", "Self Dec ckpt, mask"],
+  ["HCAA Dec ckpt, no mask", "Self Dec ckpt, no mask"]
+ ]
+}
