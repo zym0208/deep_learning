@@ -230,6 +230,7 @@ def main():
                     ax.axhline(ref[1], color=INK, lw=0.8, ls="--", zorder=1)
                     ax.scatter([ref[0]], [ref[1]], marker="s", s=26, color=INK, zorder=4, label="official, 1000 steps")
                 ax.set_xscale("log")
+                ax.set_xlim(4, 1500)
                 ax.set_ylim(*ylim)
                 ax.set_title(title, fontsize=8, loc="left", color=INK)
                 ax.set_xlabel("Network evaluations per clip", fontsize=7)
