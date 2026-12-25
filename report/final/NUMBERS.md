@@ -27,3 +27,5 @@
 - Discussion seen/unseen uploaders: eval_speed/results_final/uploader_split.md (early eval 2, 24 Dec)
 - Discussion new wrists vs S2C by uploader group: eval_speed/results_final/uploader_split.md, uploader_split_vs_s2c.md
 - Train videos per test uploader: /mnt/project-files/train_uploader_counts.csv (pianomotion_8020 lists)
+- VI-E S2C held-out TEST: s2c_finetune/REPORT_NOTES.md H3 (25 Dec 05:01 Brussels)
+- VI-F Model 2 GPU timing: results_sampling/FINDINGS.md §1c, gpu_timing_a100.csv (job 63344329)

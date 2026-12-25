@@ -305,7 +305,7 @@ For the released S2C, predicting all 197 test clips with three sampling seeds an
 
 **H2 (checkpoint choice): the December choice was noise, but no choice would have helped.** Running the December-style validation twice on the same C1 weights at each step gives values that differ by up to 0.0037 (step 3,000: 0.0491 against 0.0454; step 1,500: 0.0446 against 0.0412), more than the 0.0014 that separated December's chosen step 1,000 from its last step, so that choice was made on noise. Yet every draw after step 0 (at least 0.0412) lies above both draws at step 0 (0.0404 and 0.0407), and under the full validation no checkpoint of the December recipe beats step 0. Had the December validation scored the released weights, even that noisy metric would have shown no gain. On validation, the released model is the S2C model to keep.
 
-The single test-set run of the checkpoint chosen on validation before any test result (C4, step 500) did not finish before our cutoff. For the four new recipes the conclusion therefore rests on validation; on the test set it rests on the December checkpoint (H1).
+**Held-out test.** Before any test result was seen, the selection script fixed its verdict (validation selects the released model) and its best fine-tuned candidate, C4 at step 500 (averaged weights). On the test set, with three sampling seeds, this checkpoint scores 11.12° ± 0.08 against 11.03° ± 0.06 for the released model (fingers 10.72° against 10.65°; wrist unchanged at 4.30 cm). The paired seed differences are +0.06°, +0.16° and +0.06° (mean +0.09°, 95% t-interval over seeds [−0.06, 0.24]): slightly worse, as validation predicted (+0.15° there), but not significantly. The best fine-tuned model therefore does not beat the released one on held-out data either. Combined with the fine-tuned wrist predictors of H5, it scores 11.04° and 11.20° (two seeds) with a wrist error of 4.20 cm, so the wrist gain carries over unchanged.
 
 **H6 (leakage) is excluded:** none of our videos is in the official training or validation splits (Section III).
 
@@ -376,7 +376,7 @@ The single test-set run of the checkpoint chosen on validation before any test r
 | DDIM | 10 | 0.20 | −0.60 [−0.81, −0.41] | 0.67 | ×1.90 | +0.7 [−0.7, 2.1] |
 @end
 
-Measured GPU times for the 1,000-step and respaced-DDPM samplers did not finish before our cutoff, so the Model 2 timings above are CPU times and the S2C speed-up is extrapolated.
+**GPU timings for Model 2.** On an NVIDIA A100 at batch size 1 (median per 8-s clip, stage 1's 0.04 s included, December Cross checkpoint), the 1,000-step sampler takes 17.2 s, DDPM-250 4.3 s, DDPM-100 1.8 s (9.8× faster), DDIM-25 0.48 s and DPM-Solver++ with 15 steps 0.33 s; each network evaluation takes about 17 ms and time scales with their number. With the recommended DDPM-100, Model 2 thus generates an 8-s clip in 1.8 s, faster than real time. Mixed-precision (bf16) inference was slower, not faster. S2C was timed on an H100 and its 1,000-step time is extrapolated, so we compare speed-ups only within one model and one device.
 
 # Interactive player
 
