@@ -29,3 +29,4 @@
 - Train videos per test uploader: /mnt/project-files/train_uploader_counts.csv (pianomotion_8020 lists)
 - VI-E S2C held-out TEST: s2c_finetune/REPORT_NOTES.md H3 (25 Dec 05:01 Brussels)
 - VI-F Model 2 GPU timing: results_sampling/FINDINGS.md §1c, gpu_timing_a100.csv (job 63344329)
+- Final evaluation set: eval_speed/results_final (job 63362553, 95 models); sampling A100 times, S2C DDPM-100/250, S2C TEST key/lift
